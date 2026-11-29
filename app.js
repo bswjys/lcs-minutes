@@ -393,11 +393,42 @@
     $('mDateLabel').textContent = fmtLong(m.date);
     if (full || active !== $('mMemo')) $('mMemo').value = m.memo;
     if (full || active !== $('mDecisions')) $('mDecisions').value = m.decisions;
+    renderMemoLinks();
     renderPickerChips();
     renderTasks(full);
     updateTaskCount();
     autoSize($('mMemo'), 118);
     autoSize($('mDecisions'), 74);
+  }
+
+  function renderMemoLinks() {
+    const box = $('memoLinks');
+    if (!box) return;
+    const lines = String(($('mMemo') && $('mMemo').value) || '').split(/\r?\n/);
+    const items = [];
+    const seen = new Set();
+    lines.forEach((line) => {
+      const hit = line.match(/https?:\/\/[^\s<>"')\]}]+/);
+      if (!hit) return;
+      const url = hit[0].replace(/[.,;:!?]+$/, '');
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      let label = line.slice(0, hit.index).replace(/^[\s·•*\-–—>]+/, '').replace(/[\s:：·\-–—]+$/, '').trim();
+      if (!label) {
+        try { label = decodeURIComponent(url.split('/').filter(Boolean).pop() || url); } catch (e) { label = url; }
+      }
+      if (label.length > 34) label = `${label.slice(0, 33)}…`;
+      items.push({ url, label, pdf: /\.pdf(?:$|[?#])/i.test(url) });
+    });
+    if (!items.length) {
+      box.hidden = true;
+      box.innerHTML = '';
+      return;
+    }
+    box.hidden = false;
+    box.innerHTML = '<span class="memo-links-label">바로 열기</span>' + items.map((it) => (
+      `<a class="memo-link" href="${esc(it.url)}" target="_blank" rel="noopener">${it.pdf ? '📄' : '🔗'}<span>${esc(it.label)}</span></a>`
+    )).join('');
   }
 
   function renderPickerChips() {
@@ -1213,6 +1244,7 @@
       const m = currentMeeting(); if (!m) return;
       m.memo = e.target.value.slice(0, 12000);
       autoSize(e.target, 118);
+      renderMemoLinks();
       touch(m);
     });
     $('mDecisions').addEventListener('input', (e) => {

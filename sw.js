@@ -2,7 +2,7 @@
  *  - HTML·코드: 네트워크 우선 → 오프라인일 때만 캐시 (새 HTML + 옛 JS 섞임 방지)
  *  - 아이콘·manifest: 캐시 우선
  */
-const CACHE = 'lcs-minutes-v1';
+const CACHE = 'lcs-minutes-v2';
 const VERSION = '1';
 const ASSETS = [
   './',
@@ -56,6 +56,9 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // 자료실(/docs/)과 PDF는 서비스워커가 가로채지 않고 브라우저가 그대로 받아 오게 둔다.
+  if (/\/docs(\/|$)/.test(url.pathname)) return;
 
   if (req.mode === 'navigate') {
     event.respondWith(networkFirst(req, './index.html'));
