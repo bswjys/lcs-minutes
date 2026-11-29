@@ -617,6 +617,11 @@ async def run():
             check("B 기기에 새 회의록 수신", False, "20초 안에 반영 안 됨")
 
         try:
+            await p1ctx.close()
+            await p2ctx.close()
+        except Exception:
+            pass
+        try:
             http_json("DELETE", f"{room2_url}.json")
             check("메모장 테스트 방 정리", True)
         except Exception as exc:
@@ -726,12 +731,7 @@ async def run():
         await pa.click("#shareClose")
         await pa.wait_for_timeout(200)
 
-        # 정리
-        try:
-            http_json("DELETE", f"{room_url}.json")
-            check("테스트 방 정리", True)
-        except Exception as exc:
-            warn("테스트 방 정리", str(exc))
+        # 정리 — 페이지가 살아 있으면 마지막 동기화가 방을 다시 만들 수 있어서 브라우저를 닫은 뒤에 지운다.
 
         # ═════════ 9. 오프라인 · 서비스워커 ═════════
         print("\n[9] 오프라인 · PWA")
@@ -765,6 +765,13 @@ async def run():
         check("콘솔 오류 0", len(ERRORS) == 0, f"{len(ERRORS)}건")
 
         await browser.close()
+
+    for url, label in ((f"{room_url}.json", "테스트 방 정리"), (f"{room2_url}.json", "메모장 테스트 방 마무리 정리")):
+        try:
+            http_json("DELETE", url)
+            check(label, True)
+        except Exception as exc:
+            warn(label, str(exc))
     srv.shutdown()
 
     print("\n" + "=" * 60)
