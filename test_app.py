@@ -18,6 +18,8 @@
   · 390 / 1280 렌더 · 콘솔 오류 0
   · 스크린샷 downloads/lcs_minutes/01_home_390.png · 02_meeting_390.png · 03_tasks_390.png
   ·          10_scratchpad_390.png · 11_scratchpad_move_390.png
+  ·          12_read_pick_390.png · 13_read_states_390.png · 14_read_detail_390.png
+  ·          15_read_me_sheet_390.png · 16_read_detail_two_390.png
 """
 import asyncio
 import json
