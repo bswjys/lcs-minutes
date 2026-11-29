@@ -42,6 +42,18 @@ def day(offset=0):
     return (TODAY + timedelta(days=offset)).strftime("%Y-%m-%d")
 
 
+def chip_dot(offset=0):
+    """화면 칩 형식 — 11.30"""
+    d = TODAY + timedelta(days=offset)
+    return f"{d.month}.{d.day}"
+
+
+def chip_slash(offset=0):
+    """화면 기한 칩 형식 — 12/4"""
+    d = TODAY + timedelta(days=offset)
+    return f"{d.month}/{d.day}"
+
+
 PASS, FAIL, WARN, ERRORS = [], [], [], []
 
 
@@ -266,8 +278,8 @@ async def run():
               await page.evaluate("() => document.querySelectorAll('#mTasks .task-who')[1].textContent.trim()"))
         check("상세 16px 미만 입력칸 없음", await small_inputs(page) == [], str(await small_inputs(page)))
         check("할 일 카운트 0/2", "0/2" in await page.inner_text("#taskCount"), await page.inner_text("#taskCount"))
-        check("회의 날짜 칩 표시", "11.29" in await page.inner_text("#mDateText"), await page.inner_text("#mDateText"))
-        check("기한 칩 표시", "12/3" in await page.inner_text("#mTasks"), await page.inner_text("#mTasks"))
+        check("회의 날짜 칩 표시", chip_dot() in await page.inner_text("#mDateText"), await page.inner_text("#mDateText"))
+        check("기한 칩 표시", chip_slash(4) in await page.inner_text("#mTasks"), await page.inner_text("#mTasks"))
 
         await page.evaluate("() => { const s = document.querySelector('#meetSheet .sheet'); if (s) s.scrollTop = 0; }")
         await page.wait_for_timeout(300)
