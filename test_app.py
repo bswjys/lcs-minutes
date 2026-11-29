@@ -385,6 +385,24 @@ async def run():
         await page2.click("#settingsClose")
         await page2.wait_for_timeout(200)
 
+        # ═════════ 6-2. 처음 쓰는 화면 · 공유 시작 화면 ═════════
+        print("\n[6-2] 첫 화면 · 공유 시작")
+        fresh_ctx, fresh = await new_page(browser, 390, 844, label="fresh")
+        await goto(fresh, port)
+        await fresh.wait_for_timeout(400)
+        check("처음엔 빈 안내", "첫 회의록을 남겨 보세요" in await fresh.inner_text("#listWrap"))
+        check("처음엔 공유 배너", await fresh.is_visible("#shareBanner"))
+        await hide_toast(fresh)
+        await fresh.screenshot(path=os.path.join(SHOTS, "08_empty_390.png"))
+        await fresh.click("#shareBannerBtn")
+        await fresh.wait_for_timeout(320)
+        check("공유 시트: 새 방 만들기 보임", await fresh.is_visible("#roomNew"))
+        check("공유 시트: 방 코드 입력 보임", await fresh.is_visible("#joinWrap"))
+        check("공유 시트: 방 코드 상자 숨김", not await fresh.is_visible("#roomBox"))
+        await fresh.screenshot(path=os.path.join(SHOTS, "09_share_new_390.png"))
+        await fresh.click("#shareClose")
+        await fresh.wait_for_timeout(200)
+
         # ═════════ 7. PC 1280 ═════════
         print("\n[7] PC 1280")
         pc_ctx, pc = await new_page(browser, 1280, 900, seed=seed, label="desktop")
@@ -399,6 +417,17 @@ async def run():
         await pc.screenshot(path=os.path.join(SHOTS, "05_meeting_1280.png"))
         check("PC 상세 시트 중앙 정렬", await pc.evaluate("() => { const r = document.querySelector('#meetSheet .sheet').getBoundingClientRect(); return Math.abs((r.left + r.right) / 2 - window.innerWidth / 2) < 6; }"))
         await pc.click("#meetClose")
+
+        # 320px (아이폰 SE)
+        sm_ctx, sm = await new_page(browser, 320, 720, seed=seed, label="small")
+        await goto(sm, port)
+        await sm.wait_for_timeout(350)
+        check("320 카드 3편", await card_count(sm) == 3)
+        check("320 가로 넘침 0", await overflow(sm) == 0, str(await overflow(sm)))
+        await sm.click('.meet:has-text("샤워가운")')
+        await sm.wait_for_timeout(320)
+        check("320 상세 가로 넘침 0", await overflow(sm) == 0, str(await overflow(sm)))
+        await sm.click("#meetClose")
 
         # ═════════ 8. 함께 공유 (실제 Firebase) ═════════
         print("\n[8] 함께 공유 · 실제 Firebase")
