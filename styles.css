@@ -534,6 +534,8 @@ textarea:focus{outline:none;border-color:#BFD9FF;background:#fff;}
 .row-body b{display:block;font-size:13.5px;font-weight:800;letter-spacing:-.02em;}
 .row-body small{display:block;margin-top:2px;font-size:11px;font-weight:600;color:var(--ink-3);}
 .row-arrow{color:#C3CBD5;font-size:17px;font-weight:800;}
+a.row-link{text-decoration:none;color:inherit;}
+a.row-link:active{background:#F2F4F6;}
 .backup-label{margin-top:20px;}
 .backup-row{display:flex;gap:8px;margin-top:8px;}
 .about{margin-top:26px;padding-top:14px;border-top:1px solid var(--line-2);display:flex;flex-direction:column;gap:3px;}
