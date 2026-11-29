@@ -12,7 +12,8 @@
   · 📝 메모장: 메모 작성(작성자)·수정·삭제·다중 선택·반영됨 탭·되돌리기
   · 메모 → 기존 회의록 memo 끝에 [메모 반영 · MM/DD 작성자] 로 이어 붙이기 · 새 회의록으로 올리기
   · 메모장 Firebase /lcs_minutes_rooms/{방}/scratchpad 실시간 공유(수정·삭제·회의록 올리기까지)
-  · 함께 공유: 실제 Firebase /lcs_minutes_rooms 쓰기·읽기·두 기기 동기화
+  · 읽음 표시(readBy): 이 기기 ‘나’ 고르기 · 카드 상단 칩(둘 다/한 명/읽음 전) · 상세 읽음 줄 · 새 회의록 작성자 읽음
+  · 함께 공유: 실제 Firebase /lcs_minutes_rooms 쓰기·읽기·두 기기 동기화 · readBy 실시간 공유
   · 아이폰 화면 고정: input/textarea font-size >= 16px · 모달 열림 중 배경 잠금 · 가로 넘침 0
   · 390 / 1280 렌더 · 콘솔 오류 0
   · 스크린샷 downloads/lcs_minutes/01_home_390.png · 02_meeting_390.png · 03_tasks_390.png
@@ -144,6 +145,25 @@ def seed_meetings():
           [
               {"id": "t6", "text": "1~5편 편집해서 예약 발행", "who": "seungu", "due": day(1), "done": False},
           ]),
+    ]
+
+
+def seed_read_meetings():
+    """읽음 표시(readBy) 상태 3가지 — 둘 다 · 한 명만 · 아무도 안 읽음"""
+    ts = 1795900000000
+
+    def m(mid, date, title, cat, read_by):
+        return {
+            "id": mid, "date": date, "title": title, "category": cat, "author": "both",
+            "people": ["seungu", "yunseon"],
+            "memo": f"{title} — 나눈 이야기", "decisions": f"{title} — 결정",
+            "tasks": [], "createdAt": ts, "updatedAt": ts, "readBy": read_by,
+        }
+
+    return [
+        m("m_rb_both", day(0), "둘 다 읽은 회의록", "ops", {"seungu": ts, "yunseon": ts}),
+        m("m_rb_one", day(-1), "승우만 읽은 회의록", "goods", {"seungu": ts}),
+        m("m_rb_none", day(-2), "아무도 안 읽은 회의록", "book", {}),
     ]
 
 
@@ -639,6 +659,155 @@ async def run():
         except Exception as exc:
             warn("메모장 테스트 방 정리", str(exc))
 
+        # ═════════ 6-5. 읽음 표시(승우·윤선) ═════════
+        print("\n[6-5] 읽음 표시 · readBy")
+        rb_seed = seed_read_meetings()
+        rctx, rp = await new_page(browser, 390, 844, seed=rb_seed, label="reads")
+        await goto(rp, port)
+        await rp.wait_for_timeout(420)
+
+        # 나 미선택 — 배너로 고르기
+        check("나 미선택: 고르기 배너 보임", await rp.is_visible("#meBanner"))
+        check("나 미선택: 칩 ‘나 정하기’", "나 정하기" in await flat(rp, "#meMini"), await flat(rp, "#meMini"))
+        await hide_toast(rp)
+        await rp.screenshot(path=os.path.join(SHOTS, "12_read_pick_390.png"))
+        await rp.click('#meBanner [data-me="seungu"]')
+        await rp.wait_for_timeout(320)
+        check("배너에서 승우 선택 → localStorage 저장",
+              await rp.evaluate("() => localStorage.getItem('lcs-minutes.me.v1')") == "seungu")
+        check("고르면 배너 숨김", not await rp.is_visible("#meBanner"))
+        check("홈 칩 ‘나: 승우’", "나: 승우" in await flat(rp, "#meMini"), await flat(rp, "#meMini"))
+        check("나 선택 토스트", "승우" in await rp.inner_text("#toast"), await rp.inner_text("#toast"))
+
+        # 카드 상단 읽음 칩 3종
+        rows = await rp.evaluate("""() => Array.from(document.querySelectorAll('.meet')).map((c) => ({
+          title: c.querySelector('.meet-title').textContent.trim(),
+          text: c.querySelector('.reads').textContent.trim(),
+          cls: c.querySelector('.reads').className,
+        }))""")
+        by_title = {r["title"]: r for r in rows}
+        both = by_title.get("둘 다 읽은 회의록", {})
+        one = by_title.get("승우만 읽은 회의록", {})
+        none = by_title.get("아무도 안 읽은 회의록", {})
+        check("둘 다 읽음 칩 ‘✓ 승우·윤선’", both.get("text") == "✓ 승우·윤선", str(both))
+        check("둘 다 읽음 초록(reads-both)", "reads-both" in (both.get("cls") or ""), str(both))
+        check("한 명만 읽음 칩 ‘✓ 승우’", one.get("text") == "✓ 승우", str(one))
+        check("한 명만 읽음 파랑(reads-one)", "reads-one" in (one.get("cls") or ""), str(one))
+        check("아무도 안 읽음 ‘읽음 전’", none.get("text") == "읽음 전", str(none))
+        check("읽음 전 회색(reads-none)", "reads-none" in (none.get("cls") or ""), str(none))
+
+        # 배치 — 카드 상단 한 줄, 카테고리와 날짜 사이
+        geo = await rp.evaluate("""() => {
+          const card = document.querySelector('.meet');
+          const top = card.querySelector('.meet-top').getBoundingClientRect();
+          const reads = card.querySelector('.reads').getBoundingClientRect();
+          const date = card.querySelector('.meet-date').getBoundingClientRect();
+          const cat = card.querySelector('.cat').getBoundingClientRect();
+          return {
+            inTop: reads.top >= top.top - 1 && reads.bottom <= top.bottom + 1,
+            sameLine: Math.abs((reads.top + reads.bottom) / 2 - (date.top + date.bottom) / 2) < 3,
+            afterCat: reads.left > cat.right,
+            beforeDate: reads.right <= date.left + 1,
+            oneRow: top.height < 30,
+          };
+        }""")
+        check("읽음 칩이 카드 상단 줄에 있음", geo["inTop"], str(geo))
+        check("읽음 칩이 날짜와 같은 줄", geo["sameLine"], str(geo))
+        check("읽음 칩이 카테고리와 날짜 사이 한 줄", geo["afterCat"] and geo["beforeDate"] and geo["oneRow"], str(geo))
+        check("390 가로 넘침 0(읽음 표시)", await overflow(rp) == 0, str(await overflow(rp)))
+        await hide_toast(rp)
+        await rp.screenshot(path=os.path.join(SHOTS, "13_read_states_390.png"))
+
+        # 카드를 열면 자동 읽음 기록
+        await rp.click('.meet:has-text("아무도 안 읽은")')
+        await rp.wait_for_timeout(420)
+        check("상세를 열면 내 읽음 시각 기록",
+              await rp.evaluate("() => { const m = window.__lcs.state.meetings.find(x => x.id === 'm_rb_none'); return Number(m.readBy.seungu) > 0; }"))
+        check("상세 상단 읽음 줄 보임", await rp.is_visible("#mReadBar"))
+        read_line = await flat(rp, "#mReadBar")
+        check("상세 읽음 줄에 승우 시각", "승우" in read_line and "아직" not in read_line.split("윤선")[0], read_line)
+        check("상세 읽음 줄에 윤선 아직", "윤선 아직" in read_line, read_line)
+        check("읽음 줄 상태 one", await rp.evaluate("() => document.getElementById('mReadBar').dataset.state") == "one")
+        await hide_toast(rp)
+        await rp.screenshot(path=os.path.join(SHOTS, "14_read_detail_390.png"))
+        stamp1 = await rp.evaluate("() => window.__lcs.state.meetings.find(x => x.id === 'm_rb_none').readBy.seungu")
+        await rp.click("#meetClose")
+        await rp.wait_for_timeout(340)
+        check("카드가 ‘✓ 승우’ 로 바뀜", "✓ 승우" in await flat(rp, '.meet:has-text("아무도 안 읽은") .reads'),
+              await flat(rp, '.meet:has-text("아무도 안 읽은") .reads'))
+
+        # 다시 열어도 5분 안이면 같은 시각
+        await rp.click('.meet:has-text("아무도 안 읽은")')
+        await rp.wait_for_timeout(340)
+        stamp2 = await rp.evaluate("() => window.__lcs.state.meetings.find(x => x.id === 'm_rb_none').readBy.seungu")
+        check("5분 안에 다시 열면 읽은 시각 유지", stamp1 == stamp2, f"{stamp1} → {stamp2}")
+        await rp.click("#meetClose")
+        await rp.wait_for_timeout(320)
+
+        # 새 회의록은 쓴 사람이 읽음 처리
+        await rp.click("#fabNew")
+        await rp.wait_for_timeout(340)
+        await rp.fill("#mTitle", "읽음 표시 새 회의록")
+        await rp.wait_for_timeout(480)
+        check("새 회의록은 쓴 사람(승우)이 읽음 처리",
+              await rp.evaluate("() => { const m = window.__lcs.state.meetings.find(c => c.title === '읽음 표시 새 회의록'); return !!m && Number(m.readBy.seungu) > 0; }"))
+        check("새 회의록 읽음 줄 one", await rp.evaluate("() => document.getElementById('mReadBar').dataset.state") == "one")
+        await rp.click('#mAuthorChips [data-author="yunseon"]')
+        await rp.wait_for_timeout(340)
+        check("기록한 사람을 윤선으로 바꿔도 윤선 읽음을 지어내지 않음",
+              await rp.evaluate("() => { const m = window.__lcs.state.meetings.find(c => c.title === '읽음 표시 새 회의록'); return m.author === 'yunseon' && !m.readBy.yunseon && !m.readBy.both; }"))
+        await rp.click("#meetClose")
+        await rp.wait_for_timeout(340)
+        check("새 카드 칩 ‘✓ 승우’", "✓ 승우" in await flat(rp, '.meet:has-text("읽음 표시 새 회의록") .reads'),
+              await flat(rp, '.meet:has-text("읽음 표시 새 회의록") .reads'))
+
+        # 나 바꾸기 — 홈 칩 → 고르기 시트
+        await hide_toast(rp)
+        await rp.click("#meMini")
+        await rp.wait_for_timeout(340)
+        check("나 고르기 시트 열림", await rp.is_visible("#meSheet"))
+        check("고르기 시트에 두 사람", await rp.evaluate("() => document.querySelectorAll('#mePick .me-option').length") == 2)
+        await rp.screenshot(path=os.path.join(SHOTS, "15_read_me_sheet_390.png"))
+        await rp.click('#mePick [data-me="yunseon"]')
+        await rp.wait_for_timeout(340)
+        check("나를 윤선으로 바꿈", await rp.evaluate("() => window.__lcs.me") == "yunseon")
+        check("바뀐 이름 저장", await rp.evaluate("() => localStorage.getItem('lcs-minutes.me.v1')") == "yunseon")
+        check("칩 ‘나: 윤선’", "나: 윤선" in await flat(rp, "#meMini"), await flat(rp, "#meMini"))
+        await rp.click('.meet:has-text("승우만 읽은")')
+        await rp.wait_for_timeout(420)
+        check("윤선으로 열면 윤선 읽음 기록",
+              await rp.evaluate("() => { const m = window.__lcs.state.meetings.find(x => x.id === 'm_rb_one'); return Number(m.readBy.yunseon) > 0; }"))
+        check("둘 다 읽으면 상세 줄 both", await rp.evaluate("() => document.getElementById('mReadBar').dataset.state") == "both")
+        await rp.click("#meetClose")
+        await rp.wait_for_timeout(340)
+        check("카드 칩 ‘✓ 승우·윤선’ 으로 바뀜", "✓ 승우·윤선" in await flat(rp, '.meet:has-text("승우만 읽은") .reads'),
+              await flat(rp, '.meet:has-text("승우만 읽은") .reads'))
+
+        # 새로 열어도 유지
+        await rp.reload(wait_until="load")
+        await rp.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=20000)
+        await rp.wait_for_timeout(400)
+        check("새로 열어도 ‘나: 윤선’ 유지", "나: 윤선" in await flat(rp, "#meMini"), await flat(rp, "#meMini"))
+        check("새로 열어도 읽음 표시 유지", "✓ 승우·윤선" in await flat(rp, '#listWrap'))
+        check("새로 열어도 고르기 배너 숨김", not await rp.is_visible("#meBanner"))
+
+        # 320 폭에서도 한 줄
+        r320, rp320 = await new_page(browser, 320, 720, seed=rb_seed, label="reads320")
+        await goto(rp320, port)
+        await rp320.wait_for_timeout(400)
+        check("320 가로 넘침 0(읽음 표시)", await overflow(rp320) == 0, str(await overflow(rp320)))
+        geo320 = await rp320.evaluate("""() => {
+          const card = document.querySelector('.meet');
+          const top = card.querySelector('.meet-top').getBoundingClientRect();
+          const reads = card.querySelector('.reads').getBoundingClientRect();
+          const date = card.querySelector('.meet-date').getBoundingClientRect();
+          return { oneRow: top.height < 30, beforeDate: reads.right <= date.left + 1 };
+        }""")
+        check("320 카드 상단 한 줄 유지", geo320["oneRow"] and geo320["beforeDate"], str(geo320))
+        check("320 고르기 배너도 넘침 0", await rp320.is_visible("#meBanner"))
+        await r320.close()
+        await rctx.close()
+
         # ═════════ 7. PC 1280 ═════════
         print("\n[7] PC 1280")
         pc_ctx, pc = await new_page(browser, 1280, 900, seed=seed, label="desktop")
@@ -669,7 +838,8 @@ async def run():
         print("\n[8] 함께 공유 · 실제 Firebase")
         room = "TEST" + "".join(random.choice(string.ascii_uppercase + "23456789") for _ in range(5))
         room_url = f"{FB}/lcs_minutes_rooms/{room}"
-        s1, pa = await new_page(browser, 390, 844, label="shareA")
+        s1, pa = await new_page(browser, 390, 844, label="shareA",
+                                init_script="localStorage.setItem('lcs-minutes.me.v1','seungu');")
         await goto(pa, port, f"?room={room}")
         try:
             await pa.wait_for_function("() => ['live','polling'].includes(window.__lcs.net.mode)", timeout=25000)
@@ -698,11 +868,18 @@ async def run():
         remote = http_json("GET", f"{room_url}.json")
         recs = (remote or {}).get("records") or {}
         found = [r for r in recs.values() if isinstance(r, dict) and str(r.get("title", "")).startswith(f"공유 테스트 회의 {room}")]
+        rec_id = next((k for k, v in recs.items()
+                       if isinstance(v, dict) and str(v.get("title", "")).startswith(f"공유 테스트 회의 {room}")), None)
         check("서버에 회의록 저장", len(found) == 1, f"records={len(recs)}")
+        srv_rb = http_json("GET", f"{room_url}/records/{rec_id}/readBy.json") if rec_id else None
+        check("서버 readBy — 만든 사람(승우)이 읽음",
+              isinstance(srv_rb, dict) and isinstance(srv_rb.get("seungu"), (int, float)) and srv_rb.get("seungu") > 0,
+              str(srv_rb))
         if found:
             check("서버 할 일 저장(kind)", (found[0].get("tasks") or [{}])[0].get("text") == "두 번째 기기에서 확인하기")
 
-        s2, pb = await new_page(browser, 390, 844, label="shareB")
+        s2, pb = await new_page(browser, 390, 844, label="shareB",
+                                init_script="localStorage.setItem('lcs-minutes.me.v1','yunseon');")
         await goto(pb, port, f"?room={room}")
         try:
             await pb.wait_for_function(f"() => document.querySelector('#listWrap').innerText.includes('공유 테스트 회의 {room}')", timeout=25000)
@@ -711,6 +888,29 @@ async def run():
             got = False
         check("B 기기가 A 회의록 수신", got, await pb.inner_text("#listWrap"))
         check("B 기기 제목 표시", f"공유 테스트 회의 {room}" in await pb.inner_text("#listWrap"))
+
+        # ── 읽음 표시(readBy) — 승우가 만든 회의록이 윤선 폰에 ‘✓ 승우’ 로 ──
+        b_chip = await flat(pb, f'.meet:has-text("공유 테스트 회의 {room}") .reads')
+        check("B 카드에 ‘✓ 승우’ (윤선은 아직)", b_chip == "✓ 승우", b_chip)
+        await pb.click(f'.meet:has-text("공유 테스트 회의 {room}")')
+        await pb.wait_for_timeout(900)
+        check("B 가 열면 상세 읽음 줄 both",
+              await pb.evaluate("() => document.getElementById('mReadBar').dataset.state") == "both")
+        await hide_toast(pb)
+        await pb.screenshot(path=os.path.join(SHOTS, "16_read_detail_two_390.png"))
+        srv_rb2 = http_json("GET", f"{room_url}/records/{rec_id}/readBy.json") if rec_id else None
+        check("서버 readBy — 윤선이 연 뒤 두 사람",
+              isinstance(srv_rb2, dict) and isinstance(srv_rb2.get("seungu"), (int, float))
+              and isinstance(srv_rb2.get("yunseon"), (int, float)), str(srv_rb2))
+        try:
+            await pa.wait_for_function(
+                f"() => Array.from(document.querySelectorAll('.meet')).some((c) => c.innerText.includes('공유 테스트 회의 {room}') && (c.querySelector('.reads') || {{}}).textContent === '✓ 승우·윤선')",
+                timeout=25000)
+            check("A 카드가 ‘✓ 승우·윤선’ 으로 바뀜", True)
+        except Exception:
+            check("A 카드가 ‘✓ 승우·윤선’ 으로 바뀜", False, "25초 안에 반영 안 됨")
+        await pb.click("#meetClose")
+        await pb.wait_for_timeout(400)
 
         # B 에서 할 일 추가 → A 에 반영
         await pb.click('.meet:has-text("공유 테스트")')
@@ -732,6 +932,32 @@ async def run():
             check("A 기기에 B 의 할 일 반영", True)
         except Exception:
             check("A 기기에 B 의 할 일 반영", False, "20초 안에 반영 안 됨")
+
+        # 읽음 표시는 내용 저장에 지워지지 않아야 해요 — 윤선 저장 뒤
+        srv_rb3 = http_json("GET", f"{room_url}/records/{rec_id}/readBy.json") if rec_id else None
+        check("B 가 저장해도 서버 readBy 유지",
+              isinstance(srv_rb3, dict) and isinstance(srv_rb3.get("seungu"), (int, float))
+              and isinstance(srv_rb3.get("yunseon"), (int, float)), str(srv_rb3))
+        await pb.click("#meetClose")
+        await pb.wait_for_timeout(350)
+
+        # 승우(A)가 저장해도 그대로
+        await hide_toast(pa)
+        if await pa.is_visible("#meetSheet"):
+            await pa.click("#meetClose")
+            await pa.wait_for_timeout(320)
+        await pa.click(f'.meet:has-text("공유 테스트 회의 {room}")')
+        await pa.wait_for_timeout(420)
+        await pa.click("#addTask")
+        await pa.wait_for_timeout(150)
+        await pa.fill(".task:last-child .task-text", "읽음 표시 유지 확인")
+        await pa.wait_for_timeout(2600)
+        srv_rb4 = http_json("GET", f"{room_url}/records/{rec_id}/readBy.json") if rec_id else None
+        check("A 가 저장해도 서버 readBy 유지",
+              isinstance(srv_rb4, dict) and isinstance(srv_rb4.get("seungu"), (int, float))
+              and isinstance(srv_rb4.get("yunseon"), (int, float)), str(srv_rb4))
+        await pa.click("#meetClose")
+        await pa.wait_for_timeout(350)
 
         await hide_toast(pa)
         if await pa.is_visible("#meetSheet"):

@@ -10,6 +10,9 @@
   const NOTE_DIRTY_KEY = 'lcs-minutes.notedirty.v1';
   const LAST_CAT_KEY = 'lcs-minutes.lastcat.v1';
   const PAD_AUTHOR_KEY = 'lcs-minutes.padauthor.v1';
+  const ME_KEY = 'lcs-minutes.me.v1';
+  const READ_DIRTY_KEY = 'lcs-minutes.readdirty.v1';
+  const READ_REFRESH_MS = 5 * 60 * 1000; // 다시 열어 봐도 5분 안이면 읽은 시각은 그대로 둬요
 
   // 수유 앱·하트노트와 같은 Firebase Realtime Database. 회의록은 /lcs_minutes_rooms/{방} 에만 저장해요.
   const DEFAULT_FIREBASE_URL = 'https://baby-feeding-9f820-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -96,7 +99,7 @@
   }
 
   /* ───────── 상태 ───────── */
-  let state = { meetings: [], notes: [], tomb: {} };
+  let state = { meetings: [], notes: [], tomb: {}, me: '' };
   const ui = {
     filter: 'all', q: '', meetingId: null, taskWho: 'all', doneOpen: false,
     padTab: 'open', padAuthor: 'both', padSelected: new Set(), padEditId: null, moveIds: [],
@@ -105,6 +108,33 @@
   function isCat(k) { return !!CAT[k]; }
   function isPerson(k) { return !!PERSON[k]; }
   function isAuthor(k) { return k === 'both' || isPerson(k); }
+  // ‘함께(both)’를 뺀 진짜 두 사람 — 읽음 표시는 이 둘로만 기록해요.
+  function isDirector(k) { return PEOPLE.some((p) => p.key === k); }
+
+  /* ───────── 읽음 표시(readBy) ───────── */
+  function normReadBy(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    PEOPLE.forEach((p) => {
+      const t = Number(raw[p.key]);
+      if (Number.isFinite(t) && t > 0) out[p.key] = t;
+    });
+    return out;
+  }
+  function unionReadBy(a, b) {
+    const out = Object.assign({}, normReadBy(a));
+    const src = normReadBy(b);
+    Object.keys(src).forEach((k) => { if (src[k] > (out[k] || 0)) out[k] = src[k]; });
+    return out;
+  }
+  function readersOf(m) {
+    const rb = (m && m.readBy) || {};
+    return PEOPLE.filter((p) => rb[p.key]);
+  }
+  function fmtStamp(ts) {
+    const d = new Date(Number(ts) || Date.now());
+    return `${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
 
   function normTask(t) {
     if (!t || typeof t !== 'object') return null;
@@ -133,6 +163,7 @@
       memo: typeof m.memo === 'string' ? m.memo.slice(0, 12000) : '',
       decisions: typeof m.decisions === 'string' ? m.decisions.slice(0, 6000) : '',
       tasks: Array.isArray(m.tasks) ? m.tasks.map(normTask).filter(Boolean) : [],
+      readBy: normReadBy(m.readBy),
       createdAt: Number(m.createdAt) || Date.now(),
       updatedAt: Number(m.updatedAt) || Date.now(),
     };
@@ -160,6 +191,10 @@
   }
 
   function load() {
+    try {
+      const me = localStorage.getItem(ME_KEY);
+      if (isDirector(me)) state.me = me;
+    } catch (e) { /* 무시 */ }
     try {
       const raw = localStorage.getItem(STORE_KEY);
       if (!raw) return;
@@ -199,6 +234,48 @@
       if (isCat(c)) return c;
     } catch (e) { /* 무시 */ }
     return 'ops';
+  }
+
+  /* ───────── 이 기기에서 ‘나’ 고르기 ───────── */
+  function meSet(k) {
+    const next = isDirector(k) ? k : '';
+    const changed = next !== state.me;
+    state.me = next;
+    try {
+      if (next) localStorage.setItem(ME_KEY, next);
+      else localStorage.removeItem(ME_KEY);
+    } catch (e) { /* 무시 */ }
+    renderMe();
+    if (next && changed) toast(`이 기기는 나: ${whoShort(next)} · 회의록을 열면 읽음이 표시돼요`);
+    if (next && ui.meetingId) markReadNow(ui.meetingId, true);
+  }
+
+  function renderMe() {
+    const on = isDirector(state.me);
+    const mini = $('meMini');
+    if (mini) {
+      mini.classList.toggle('unset', !on);
+      mini.dataset.me = state.me || '';
+      mini.setAttribute('aria-label', on
+        ? `이 기기에서 나는 ${whoShort(state.me)} · 눌러서 바꾸기`
+        : '이 기기에서 나는 누구인지 고르기');
+    }
+    if ($('meMiniText')) $('meMiniText').textContent = on ? `나: ${whoShort(state.me)}` : '나 정하기';
+    if ($('meBanner')) $('meBanner').hidden = on;
+    renderMePick();
+  }
+
+  function renderMePick() {
+    const box = $('mePick');
+    if (!box) return;
+    box.innerHTML = PEOPLE.map((p) => {
+      const on = state.me === p.key;
+      return `<button type="button" class="me-option${on ? ' on' : ''}" data-me="${p.key}" aria-pressed="${on}">
+        <span class="me-option-badge who who-${p.key}">${esc(p.short)}</span>
+        <span class="me-option-body"><b>${esc(p.label)}</b><small>이 기기에서 회의록을 보는 사람</small></span>
+        <span class="me-option-check" aria-hidden="true">${on ? '✓' : ''}</span>
+      </button>`;
+    }).join('');
   }
 
   /* ───────── 토스트 · 시트 ───────── */
@@ -365,10 +442,13 @@
       const audit = m.author !== 'both' ? `<span class="who who-${m.author}">${esc(whoShort(m.author))}</span>` : '';
       const people = m.people.length === 2 ? '승우·윤선' : m.people.map(whoShort).join('·');
       const near = tasks.filter((t) => !t.done && t.due).sort((a, b) => (a.due < b.due ? -1 : 1))[0];
+      const readers = readersOf(m);
+      const readState = readers.length === 2 ? 'both' : readers.length ? 'one' : 'none';
+      const readChip = `<span class="reads reads-${readState}">${readers.length ? `✓ ${esc(readers.map((p) => p.short).join('·'))}` : '읽음 전'}</span>`;
       return `<button type="button" class="meet" data-open="${esc(m.id)}">
         <div class="meet-top">
           <span class="cat cat-${m.category}">${CAT[m.category].emoji} ${esc(CAT[m.category].label)}</span>
-          <span class="meet-date">${esc(fmtCardDate(m.date))}</span>
+          <span class="meet-right">${readChip}<span class="meet-date">${esc(fmtCardDate(m.date))}</span></span>
         </div>
         <div class="meet-title${m.title ? '' : ' untitled'}">${esc(m.title || '제목 없는 회의록')}</div>
         ${dec ? `<div class="meet-dec"><span class="k">결정</span> ${esc(dec)}</div>` : (m.memo.trim() ? `<div class="meet-dec">${esc(m.memo.trim().slice(0, 90))}</div>` : '')}
@@ -690,6 +770,7 @@
     fillMeetingForm(true);
     openSheet($('meetSheet'));
     setTimeout(() => { autoSize($('mMemo'), 118); autoSize($('mDecisions'), 74); }, 80);
+    markReadNow(id);
   }
 
   function closeMeetSheet() {
@@ -718,10 +799,30 @@
     if (full || active !== $('mDecisions')) $('mDecisions').value = m.decisions;
     renderMemoLinks();
     renderPickerChips();
+    renderReadBar();
     renderTasks(full);
     updateTaskCount();
     autoSize($('mMemo'), 118);
     autoSize($('mDecisions'), 74);
+  }
+
+  function renderReadBar() {
+    const box = $('mReadBar');
+    if (!box) return;
+    const m = currentMeeting();
+    if (!m) { box.hidden = true; box.innerHTML = ''; return; }
+    const rb = m.readBy || {};
+    const hits = PEOPLE.filter((p) => rb[p.key]);
+    box.hidden = false;
+    box.dataset.state = hits.length === 2 ? 'both' : hits.length ? 'one' : 'none';
+    if (!hits.length) {
+      box.innerHTML = '<span class="rb-label" aria-hidden="true">👀</span><span class="rb-body">아직 두 분 모두 열어 보지 않았어요</span>';
+      return;
+    }
+    const parts = PEOPLE.map((p) => (rb[p.key]
+      ? `<span class="rb-one"><b>${esc(p.short)}</b> ${esc(fmtStamp(rb[p.key]))}</span>`
+      : `<span class="rb-one rb-wait"><b>${esc(p.short)}</b> 아직</span>`));
+    box.innerHTML = `<span class="rb-label">👀 읽음</span><span class="rb-body">${parts.join('<span class="rb-sep">·</span>')}</span>`;
   }
 
   function renderMemoLinks() {
@@ -800,6 +901,21 @@
     flashSave();
   }
 
+  // 지금 이 기기의 ‘나’가 회의록을 열어 봤다고 표시해요.
+  function markReadNow(id, force) {
+    const m = state.meetings.find((x) => x.id === id);
+    if (!m || !isDirector(state.me)) return false;
+    const now = Date.now();
+    const prev = Number(m.readBy[state.me]) || 0;
+    if (!force && prev && now - prev < READ_REFRESH_MS) return false;
+    m.readBy[state.me] = now;
+    save();
+    markReadDirty(id);
+    scheduleHome();
+    renderReadBar();
+    return true;
+  }
+
   let saveHintTimer = null;
   function flashSave() {
     const el = $('saveHint');
@@ -823,6 +939,12 @@
       decisions: '', tasks: [],
       createdAt: Date.now(), updatedAt: Date.now(),
     });
+    // 새로 쓴 사람(과 이 기기의 ‘나’)은 이미 읽은 것으로 표시해요.
+    const stampers = [];
+    if (isDirector(m.author)) stampers.push(m.author);
+    if (isDirector(state.me)) stampers.push(state.me);
+    const now = Date.now();
+    stampers.forEach((k) => { m.readBy[k] = now; });
     state.meetings.push(m);
     save();
     sortMeetings();
@@ -835,6 +957,7 @@
       autoSize($('mDecisions'), 74);
       try { $('mTitle').focus(); } catch (e) { /* 무시 */ }
     }, 260);
+    if (stampers.length) markReadDirty(m.id);
     return m;
   }
 
@@ -967,9 +1090,11 @@
     mode: 'local', es: null, pollTimer: null, watchTimer: null, lastEvent: 0,
     restarts: 0, fails: 0, mirror: null, dirty: new Set(), flushing: false, joined: false,
     noteDirty: new Set(), noteFlushing: false,
+    readDirty: new Set(), readFlushing: false,
   };
   let flushTimer = null;
   let noteFlushTimer = null;
+  let readFlushTimer = null;
 
   function normDb(u) {
     let s = String(u || '').trim();
@@ -991,6 +1116,7 @@
   function roomBase() { return `${share.url}/${ROOM_ROOT}/${encodeURIComponent(share.room)}`; }
   function roomUrl() { return `${roomBase()}.json`; }
   function recordUrl(id) { return `${roomBase()}/records/${encodeURIComponent(id)}.json`; }
+  function readUrl(id) { return `${roomBase()}/records/${encodeURIComponent(id)}/readBy.json`; }
   function noteUrl(id) { return `${roomBase()}/scratchpad/${encodeURIComponent(id)}.json`; }
   function inviteLink() { return `${APP_URL}?room=${encodeURIComponent(share.room)}`; }
   function randomRoom() {
@@ -1030,6 +1156,10 @@
       const arr = JSON.parse(localStorage.getItem(NOTE_DIRTY_KEY) || '[]');
       if (Array.isArray(arr)) arr.forEach((k) => { if (typeof k === 'string') net.noteDirty.add(k); });
     } catch (e) { /* 무시 */ }
+    try {
+      const arr = JSON.parse(localStorage.getItem(READ_DIRTY_KEY) || '[]');
+      if (Array.isArray(arr)) arr.forEach((k) => { if (typeof k === 'string') net.readDirty.add(k); });
+    } catch (e) { /* 무시 */ }
   }
 
   function persistShare() {
@@ -1042,6 +1172,9 @@
   }
   function saveNoteDirty() {
     try { localStorage.setItem(NOTE_DIRTY_KEY, JSON.stringify(Array.from(net.noteDirty))); } catch (e) { /* 무시 */ }
+  }
+  function saveReadDirty() {
+    try { localStorage.setItem(READ_DIRTY_KEY, JSON.stringify(Array.from(net.readDirty))); } catch (e) { /* 무시 */ }
   }
 
   function setMode(mode) {
@@ -1253,13 +1386,31 @@
   }
 
   /* ── 병합 ── */
+  function serverReadBy(id) {
+    const rec = net.mirror && net.mirror.records ? net.mirror.records[id] : null;
+    return rec && typeof rec === 'object' ? normReadBy(rec.readBy) : {};
+  }
+
   function meetingOut(m) {
     return {
       date: m.date, title: m.title, category: m.category, author: m.author,
       people: m.people, memo: m.memo, decisions: m.decisions,
       tasks: (m.tasks || []).map((t) => ({ id: t.id, text: t.text, who: t.who, due: t.due || '', done: !!t.done })),
+      // 통째로 덮어쓰므로 읽음 표시는 ‘아는 만큼의 합집합’을 함께 실어 보낸다.
+      readBy: unionReadBy(m.readBy, serverReadBy(m.id)),
       createdAt: m.createdAt, updatedAt: m.updatedAt,
     };
+  }
+
+  function mergeReadBy(id, raw) {
+    const m = state.meetings.find((x) => x.id === id);
+    if (!m) return false;
+    const src = normReadBy(raw);
+    let changed = false;
+    Object.keys(src).forEach((k) => {
+      if (src[k] > (m.readBy[k] || 0)) { m.readBy[k] = src[k]; changed = true; }
+    });
+    return changed;
   }
 
   function localMap() {
@@ -1296,6 +1447,8 @@
     }
     const m = normMeeting(Object.assign({}, v, { id }));
     if (!m) return;
+    // 읽음 표시는 줄어들지 않는 값 — 받은 내용에 적게 들어 있어도 기존에 알던 것을 지우지 않는다.
+    if (i >= 0) m.readBy = unionReadBy(m.readBy, state.meetings[i].readBy);
     if (i >= 0) state.meetings[i] = m; else state.meetings.push(m);
     if (state.tomb[id]) delete state.tomb[id];
     if (ui.meetingId === id) fillMeetingForm(false);
@@ -1318,13 +1471,27 @@
       } else if (l.stamp > r.stamp) {
         push.push(id);
       }
+      // 읽음 표시는 내용과 다른 축 — 서버에 찍힌 읽은 시각도 항상 합쳐 둡니다.
+      if (!r.value.deleted && mergeReadBy(id, r.value.readBy)) changed = true;
     });
     loc.forEach((l, id) => { if (!rem.has(id)) push.push(id); });
+
+    // 다른 기기 저장에 내 읽음 기록이 덮였으면 다시 올려 스스로 되돌립니다.
+    rem.forEach((r, id) => {
+      if (r.value.deleted) return;
+      const l = loc.get(id);
+      if (!l || l.value.deleted) return;
+      const rr = r.value.readBy || {};
+      const lr = l.value.readBy || {};
+      if (Object.keys(lr).some((k) => (lr[k] || 0) > (rr[k] || 0))) net.readDirty.add(id);
+    });
+    if (net.readDirty.size) saveReadDirty();
 
     if (changed) {
       sortMeetings();
       save();
       renderHome();
+      if (ui.meetingId) renderReadBar();
     }
     if (push.length) {
       push.forEach((id) => net.dirty.add(id));
@@ -1341,6 +1508,7 @@
       // 다른 사람이 새로 적은 게 있으면 조용히 목록만 갱신
     }
     flush();
+    flushReads();
     reconcileNotes();
   }
 
@@ -1503,6 +1671,50 @@
     step(0);
   }
 
+  /* ── 읽음 표시만 따로 올리기 (records/{id}/readBy) ── */
+  function markReadDirty(id) {
+    if (!roomReady()) return;
+    net.readDirty.add(id);
+    saveReadDirty();
+    clearTimeout(readFlushTimer);
+    readFlushTimer = setTimeout(flushReads, 320);
+  }
+
+  function flushReads() {
+    if (net.readFlushing) return;
+    if (!shared() || !net.joined) return;
+    if (navigator.onLine === false) { setMode('offline'); return; }
+    if (net.readDirty.size === 0) return;
+
+    net.readFlushing = true;
+    const ids = Array.from(net.readDirty);
+    const step = (k) => {
+      if (k >= ids.length) {
+        net.readFlushing = false;
+        if (net.readDirty.size) setTimeout(flushReads, 700);
+        return;
+      }
+      const id = ids[k];
+      const m = state.meetings.find((x) => x.id === id);
+      if (!m || !Object.keys(normReadBy(m.readBy)).length) {
+        net.readDirty.delete(id);
+        saveReadDirty();
+        step(k + 1);
+        return;
+      }
+      const body = unionReadBy(m.readBy, serverReadBy(id));
+      fbRequest('PUT', readUrl(id), body).then(() => {
+        net.readDirty.delete(id);
+        saveReadDirty();
+        step(k + 1);
+      }).catch(() => {
+        net.readFlushing = false;
+        if (navigator.onLine === false) setMode('offline');
+      });
+    };
+    step(0);
+  }
+
   function pruneTombstones() {
     if (!shared()) return;
     const now = Date.now();
@@ -1642,6 +1854,11 @@
     });
     $('sharePill').addEventListener('click', () => { renderShare(); openSheet($('shareSheet')); });
     $('shareBannerBtn').addEventListener('click', () => { renderShare(); openSheet($('shareSheet')); });
+    $('meMini').addEventListener('click', () => { renderMePick(); openSheet($('meSheet')); });
+    $('meBanner').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-me]');
+      if (b) meSet(b.dataset.me);
+    });
     $('settingsBtn').addEventListener('click', () => { renderShare(); openSheet($('settingsSheet')); });
 
     $('searchInput').addEventListener('input', (e) => {
@@ -1934,6 +2151,17 @@
     });
   }
 
+  function bindMeSheet() {
+    $('meClose').addEventListener('click', () => closeSheet($('meSheet')));
+    $('meSheet').addEventListener('click', (e) => { if (e.target === $('meSheet')) closeSheet($('meSheet')); });
+    $('mePick').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-me]');
+      if (!b) return;
+      meSet(b.dataset.me);
+      closeSheet($('meSheet'));
+    });
+  }
+
   function bindCopySheet() {
     $('copyClose').addEventListener('click', () => closeSheet($('copySheet')));
     $('copySheet').addEventListener('click', (e) => { if (e.target === $('copySheet')) closeSheet($('copySheet')); });
@@ -1972,9 +2200,10 @@
     sortMeetings();
 
     $('todayLine').textContent = fmtLong(todayKey());
-    $('aboutNote').textContent = `두 디렉터가 함께 쓰는 회의록 · v1.2 · ${state.meetings.length ? `회의록 ${state.meetings.length}편` : '시작해 보세요'}`;
+    $('aboutNote').textContent = `두 디렉터가 함께 쓰는 회의록 · v1.3 · ${state.meetings.length ? `회의록 ${state.meetings.length}편` : '시작해 보세요'}`;
 
     loadPadAuthor();
+    renderMe();
     bindHome();
     bindMeetSheet();
     bindPadSheet();
@@ -1982,6 +2211,7 @@
     bindTasksSheet();
     bindShareSheet();
     bindSettings();
+    bindMeSheet();
     bindCopySheet();
     bindGlobal();
 
@@ -2010,6 +2240,11 @@
   // 디버그·검증용 (테스트에서만 읽음)
   window.__lcs = {
     get state() { return state; },
+    get me() { return state.me; },
+    setMe: meSet,
+    markReadNow,
+    renderHome,
+    renderReadBar,
     summaryText,
     share,
     net,

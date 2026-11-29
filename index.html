@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LCS 회의록">
-<link rel="stylesheet" href="./styles.css?v=2">
+<link rel="stylesheet" href="./styles.css?v=3">
 </head>
 <body>
 
@@ -39,7 +39,13 @@
   </header>
 
   <main>
-    <p class="today-line" id="todayLine">2026년 11월 29일 일요일</p>
+    <div class="today-row">
+      <p class="today-line" id="todayLine">2026년 11월 29일 일요일</p>
+      <button type="button" class="me-mini" id="meMini" aria-label="이 기기에서 나는 누구인지 고르기">
+        <span class="me-mini-emoji" aria-hidden="true">👤</span>
+        <span id="meMiniText">나 정하기</span>
+      </button>
+    </div>
 
     <section class="overview">
       <button type="button" class="ov-card" id="ovTasks">
@@ -52,6 +58,18 @@
         <span class="ov-value"><b id="statMeetings">0</b><span>편</span></span>
         <span class="ov-link" id="statMonth">이번 달 0편</span>
       </button>
+    </section>
+
+    <section class="me-banner" id="meBanner" hidden>
+      <span class="mb-emoji" aria-hidden="true">👀</span>
+      <div class="mb-body">
+        <b>이 기기는 누가 쓰나요?</b>
+        <small>고르면 열 때 ‘읽음’이 자동 표시돼요</small>
+      </div>
+      <div class="mb-chips">
+        <button type="button" class="mb-btn" data-me="seungu">승우</button>
+        <button type="button" class="mb-btn" data-me="yunseon">윤선</button>
+      </div>
     </section>
 
     <section class="todostrip" id="todoStrip" hidden>
@@ -106,6 +124,8 @@
       <span class="save-hint" id="saveHint">자동 저장</span>
       <button type="button" class="ghost-btn danger" id="meetDelete">삭제</button>
     </div>
+
+    <div class="read-bar" id="mReadBar" hidden></div>
 
     <input type="text" class="title-input" id="mTitle" placeholder="안건 (제목)" autocomplete="off" aria-label="안건 제목">
 
@@ -307,6 +327,21 @@
   </div>
 </div>
 
+<!-- ═════════ 이 기기에서 나는 ═════════ -->
+<div class="sheet-backdrop" id="meSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="meTitle">
+    <div class="grip"></div>
+    <div class="sheet-top">
+      <button type="button" class="ghost-btn" id="meClose">닫기</button>
+      <h3 id="meTitle">이 기기에서 나는</h3>
+      <span class="sheet-top-space"></span>
+    </div>
+    <p class="sheet-desc">고른 이름으로 <b>읽음</b>이 표시돼요. 폰마다 한 번만 골라 주세요.</p>
+    <div class="me-pick" id="mePick"></div>
+    <p class="sheet-note">나중에 바꾸려면 홈 위쪽 <b>‘나: …’</b> 을 눌러 다시 고르면 돼요.</p>
+  </div>
+</div>
+
 <!-- ═════════ 복사 대체 화면 ═════════ -->
 <div class="sheet-backdrop" id="copySheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="copyTitle">
@@ -326,6 +361,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="./app.js?v=2" defer></script>
+<script src="./app.js?v=3" defer></script>
 </body>
 </html>
