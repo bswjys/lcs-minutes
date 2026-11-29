@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="LCS 회의록">
-<link rel="stylesheet" href="./styles.css?v=1">
+<link rel="stylesheet" href="./styles.css?v=2">
 </head>
 <body>
 
@@ -70,6 +70,15 @@
       </div>
       <button type="button" class="sb-btn" id="shareBannerBtn">공유 켜기</button>
     </section>
+
+    <button type="button" class="pad-entry" id="padEntry">
+      <span class="pad-entry-emoji" aria-hidden="true">📝</span>
+      <span class="pad-entry-body">
+        <b>메모장<span class="pad-badge" id="padBadge" hidden>0</span></b>
+        <small id="padEntrySub">떠오른 생각을 적어 두고 회의록으로 옮겨요</small>
+      </span>
+      <span class="pad-entry-arrow" aria-hidden="true">›</span>
+    </button>
 
     <div class="search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="M16 16l4.2 4.2"/></svg>
@@ -161,6 +170,56 @@
   </div>
 </div>
 
+<!-- ═════════ 📝 메모장 ═════════ -->
+<div class="sheet-backdrop" id="padSheet" hidden>
+  <div class="sheet sheet-full" role="dialog" aria-modal="true" aria-labelledby="padTitle">
+    <div class="grip"></div>
+    <div class="sheet-top">
+      <button type="button" class="ghost-btn" id="padClose">닫기</button>
+      <h3 id="padTitle">📝 메모장</h3>
+      <span class="sheet-top-space"></span>
+    </div>
+    <p class="sheet-desc">떠오를 때 먼저 적어 두고, 회의록의 <b>나눈 이야기</b>로 옮겨요.</p>
+
+    <div class="pad-compose">
+      <textarea id="padInput" rows="3" maxlength="2000" placeholder="생각난 걸 먼저 적어 두세요" aria-label="메모 입력"></textarea>
+      <div class="pad-compose-foot">
+        <div class="chips pad-authors" id="padAuthorChips" role="group" aria-label="메모 쓴 사람"></div>
+        <button type="button" class="pad-add" id="padAdd">메모 남기기</button>
+      </div>
+    </div>
+
+    <div class="chips pad-tabs" id="padTabs" role="group" aria-label="메모 보기"></div>
+    <div class="note-list" id="padList"></div>
+    <p class="pad-foot" id="padFoot"></p>
+
+    <div class="sheet-actions sticky pad-actions" id="padActions">
+      <button type="button" class="primary" id="padMoveSelected" disabled>선택한 0개 올리기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═════════ 메모를 어디로 올릴까요 ═════════ -->
+<div class="sheet-backdrop" id="moveSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="moveTitle">
+    <div class="grip"></div>
+    <div class="sheet-top">
+      <button type="button" class="ghost-btn" id="moveClose">닫기</button>
+      <h3 id="moveTitle">어디로 올릴까요?</h3>
+      <span class="sheet-top-space"></span>
+    </div>
+    <p class="sheet-desc" id="moveDesc">고른 회의록의 ‘나눈 이야기’ 끝에 메모를 붙여 넣어요.</p>
+
+    <button type="button" class="move-new" id="moveNew">
+      <span class="move-new-icon" aria-hidden="true">＋</span>
+      <span><b>새 회의록으로 만들기</b><small>고른 메모가 ‘나눈 이야기’에 채워진 채 열려요</small></span>
+    </button>
+
+    <div class="block-label">기존 회의록</div>
+    <div class="move-list" id="moveList"></div>
+  </div>
+</div>
+
 <!-- ═════════ 함께 공유(방 코드) ═════════ -->
 <div class="sheet-backdrop" id="shareSheet" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
@@ -221,6 +280,12 @@
       <span class="row-arrow">›</span>
     </button>
 
+    <button type="button" class="row-btn" id="settingsPad">
+      <span class="row-emoji" aria-hidden="true">📝</span>
+      <span class="row-body"><b>메모장</b><small>떠오른 생각을 모아 회의록으로 옮겨요</small></span>
+      <span class="row-arrow">›</span>
+    </button>
+
     <a class="row-btn row-link" href="docs/" target="_blank" rel="noopener" id="settingsDocs">
       <span class="row-emoji" aria-hidden="true">📂</span>
       <span class="row-body"><b>파이널 자료실</b><small>최종 PDF 14종 · 바로 열기</small></span>
@@ -237,7 +302,7 @@
 
     <div class="about">
       <b>LCS LAB 회의록</b>
-      <span id="aboutNote">두 디렉터가 함께 쓰는 회의록 · v1</span>
+      <span id="aboutNote">두 디렉터가 함께 쓰는 회의록 · v1.2</span>
     </div>
   </div>
 </div>
@@ -261,6 +326,6 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="./app.js?v=1" defer></script>
+<script src="./app.js?v=2" defer></script>
 </body>
 </html>

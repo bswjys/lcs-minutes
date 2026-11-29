@@ -9,10 +9,14 @@
   · 회의록 작성: 제목 · 날짜 · 카테고리 · 기록한 사람 · 참여자 · 나눈 이야기 · 확정 결정 · 할 일(담당자·기한·완료)
   · 카카오톡 요약 복사 형식 · 미완료 할 일 모아보기 · 담당자 필터 · 완료 목록
   · JSON 내보내기 / 불러오기 · 자동 저장(localStorage)
+  · 📝 메모장: 메모 작성(작성자)·수정·삭제·다중 선택·반영됨 탭·되돌리기
+  · 메모 → 기존 회의록 memo 끝에 [메모 반영 · MM/DD 작성자] 로 이어 붙이기 · 새 회의록으로 올리기
+  · 메모장 Firebase /lcs_minutes_rooms/{방}/scratchpad 실시간 공유(수정·삭제·회의록 올리기까지)
   · 함께 공유: 실제 Firebase /lcs_minutes_rooms 쓰기·읽기·두 기기 동기화
   · 아이폰 화면 고정: input/textarea font-size >= 16px · 모달 열림 중 배경 잠금 · 가로 넘침 0
   · 390 / 1280 렌더 · 콘솔 오류 0
   · 스크린샷 downloads/lcs_minutes/01_home_390.png · 02_meeting_390.png · 03_tasks_390.png
+  ·          10_scratchpad_390.png · 11_scratchpad_move_390.png
 """
 import asyncio
 import json
@@ -190,6 +194,10 @@ async def hide_toast(page):
 
 async def card_count(page):
     return await page.evaluate("() => document.querySelectorAll('.meet').length")
+
+
+async def flat(page, selector):
+    return " ".join((await page.inner_text(selector)).split())
 
 
 async def run():
@@ -402,6 +410,217 @@ async def run():
         await fresh.screenshot(path=os.path.join(SHOTS, "09_share_new_390.png"))
         await fresh.click("#shareClose")
         await fresh.wait_for_timeout(200)
+
+        # ═════════ 6-3. 📝 메모장 · 회의록으로 올리기 ═════════
+        print("\n[6-3] 메모장 · 회의록으로 올리기")
+        if await page.is_visible("#settingsSheet"):
+            await page.click("#settingsClose")
+            await page.wait_for_timeout(250)
+        check("메모장 진입 버튼", await page.is_visible("#padEntry"))
+        check("처음엔 메모 배지 숨김", not await page.is_visible("#padBadge"))
+
+        await page.click("#padEntry")
+        await page.wait_for_timeout(340)
+        check("메모장 시트 열림", await page.is_visible("#padSheet"))
+        check("메모장 배경 잠금", await page.evaluate("() => document.body.classList.contains('modal-open')"))
+        check("메모장 16px 미만 입력칸 없음", await small_inputs(page) == [], str(await small_inputs(page)))
+        check("메모장 가로 넘침 0", await overflow(page) == 0, str(await overflow(page)))
+        check("메모장 빈 안내", "메모장이 비어 있어요" in await page.inner_text("#padList"))
+        check("작성자 칩 3개(승우·윤선·함께)", await page.evaluate("() => document.querySelectorAll('#padAuthorChips .chip').length") == 3)
+
+        await page.fill("#padInput", "샤워가운 라벨은 하얀 바탕에 금색으로 했으면 좋겠어요")
+        await page.click('#padAuthorChips [data-padauthor="yunseon"]')
+        await page.click("#padAdd")
+        await page.wait_for_timeout(320)
+        check("메모 1개 저장", await page.evaluate("() => window.__lcs.state.notes.length") == 1)
+        check("메모 작성자 윤선", await page.evaluate("() => window.__lcs.state.notes[0].author") == "yunseon")
+        check("메모 카드 노출", "금색" in await page.inner_text("#padList"))
+        check("입력창 비워짐", await page.input_value("#padInput") == "")
+        check("선택 전 올리기 버튼 비활성", await page.evaluate("() => document.getElementById('padMoveSelected').disabled"))
+
+        await page.fill("#padInput", "부부 초청의 밤엔 촛불 대신 무드등을 케요")
+        await page.click('#padAuthorChips [data-padauthor="seungu"]')
+        await page.click("#padAdd")
+        await page.fill("#padInput", "블로그 3편에 샤워가운 사진을 먼저 넣기")
+        await page.click('#padAuthorChips [data-padauthor="both"]')
+        await page.click("#padAdd")
+        await page.wait_for_timeout(340)
+        check("메모 3개", await page.evaluate("() => window.__lcs.state.notes.length") == 3)
+        check("남은 메모 3 탭", "남은 메모 3" in await flat(page, "#padTabs"), await flat(page, "#padTabs"))
+
+        await page.click("#padClose")
+        await page.wait_for_timeout(320)
+        check("메모장 배지 3", await page.inner_text("#padBadge") == "3", await page.inner_text("#padBadge"))
+        check("메모장 배지 노출", await page.is_visible("#padBadge"))
+        check("메모장 안내 문구", "3개" in await page.inner_text("#padEntrySub"), await page.inner_text("#padEntrySub"))
+
+        # 수정
+        await page.click("#padEntry")
+        await page.wait_for_timeout(320)
+        await page.click('.note:has-text("금색") [data-note-edit]')
+        await page.wait_for_timeout(280)
+        check("메모 수정창 열림", await page.is_visible("#padList [data-edit-text]"))
+        await page.fill("#padList [data-edit-text]", "샤워가운 라벨은 하얀 바탕에 로즈골드 금색으로")
+        await page.click("#padList [data-edit-save]")
+        await page.wait_for_timeout(320)
+        check("메모 수정 저장", "로즈골드" in await page.inner_text("#padList"))
+        check("수정이 localStorage 에 저장", await page.evaluate("() => window.__lcs.state.notes.some(n => n.text.includes('로즈골드'))"))
+
+        # 다중 선택 → 기존 회의록에 올리기
+        await page.click('.note:has-text("금색") [data-pick]')
+        await page.click('.note:has-text("무드등") [data-pick]')
+        await page.wait_for_timeout(280)
+        check("선택 2개 강조", await page.evaluate("() => document.querySelectorAll('#padList .note.picked').length") == 2)
+        check("선택한 N개 올리기 라벨", await page.inner_text("#padMoveSelected") == "선택한 2개 올리기", await page.inner_text("#padMoveSelected"))
+        await hide_toast(page)
+        await page.screenshot(path=os.path.join(SHOTS, "10_scratchpad_390.png"))
+
+        await page.click("#padMoveSelected")
+        await page.wait_for_timeout(340)
+        check("어디로 올릴까요 시트", await page.is_visible("#moveSheet"))
+        check("올릴 곳 제목", "어디로 올릴까요" in await page.inner_text("#moveTitle"))
+        check("올릴 메모 수 안내", "메모 2개" in await page.inner_text("#moveDesc"), await page.inner_text("#moveDesc"))
+        check("새 회의록 옵션 노출", await page.is_visible("#moveNew"))
+        move_rows = await page.evaluate("() => document.querySelectorAll('#moveList [data-move-to]').length")
+        check("기존 회의록 4편 나열", move_rows == 4, str(move_rows))
+        check("회의록 제목·카테고리 표시", "겨울 부흥회" in await page.inner_text("#moveList") and "굿즈" in await page.inner_text("#moveList"))
+        await hide_toast(page)
+        await page.screenshot(path=os.path.join(SHOTS, "11_scratchpad_move_390.png"))
+
+        before_updated = await page.evaluate("() => window.__lcs.state.meetings.find(m => m.title.includes('겨울 부흥회')).updatedAt")
+        await page.wait_for_timeout(80)
+        await page.click('.move-row:has-text("겨울 부흥회")')
+        await page.wait_for_timeout(600)
+        memo = await page.evaluate("() => window.__lcs.state.meetings.find(m => m.title.includes('겨울 부흥회')).memo")
+        stamp = f"{TODAY.month}/{TODAY.day}"
+        check("기존 나눈 이야기 유지", "겨울 부흥회는 3주간" in memo)
+        check("메모 반영 머리말(작성자 윤선)", f"[메모 반영 · {stamp} 윤선]" in memo, memo[-120:])
+        check("메모 반영 머리말(작성자 승우)", f"[메모 반영 · {stamp} 승우]" in memo)
+        check("메모 내용이 회의록에 붙음", "로즈골드 금색으로" in memo and "무드등을 케요" in memo)
+        check("붙인 뒤 updatedAt 갱신",
+              await page.evaluate("() => window.__lcs.state.meetings.find(m => m.title.includes('겨울 부흥회')).updatedAt") > before_updated)
+        check("올린 메모 2개 반영 처리", await page.evaluate("() => window.__lcs.state.notes.filter(n => n.movedTo).length") == 2)
+        check("반영 대상 회의록 기록",
+              await page.evaluate("() => window.__lcs.state.notes.find(n => n.movedTo).movedTo.meetingTitle") == "겨울 부흥회 강의 구성 · 교회 3곳 일정")
+        check("올리기 시트 닫힘", not await page.is_visible("#moveSheet"))
+        check("남은 메모 1", "남은 메모 1" in await flat(page, "#padTabs"), await flat(page, "#padTabs"))
+        check("올리기 토스트", "올렸어요" in await page.inner_text("#toast"), await page.inner_text("#toast"))
+
+        # 반영됨 탭 · 되돌리기
+        await page.click('#padTabs [data-padtab="moved"]')
+        await page.wait_for_timeout(280)
+        check("반영됨 메모 2개", await page.evaluate("() => document.querySelectorAll('#padList .note.moved').length") == 2)
+        check("반영됨 배지에 회의록 제목", "반영됨 · 겨울 부흥회" in await page.inner_text("#padList"), await page.inner_text("#padList"))
+        check("반영됨 탭엔 선택 버튼 없음", not await page.is_visible("#padActions"))
+        await page.click('.note.moved:has-text("무드등") [data-note-restore]')
+        await page.wait_for_timeout(340)
+        check("되돌리면 남은 메모로", "남은 메모 2" in await flat(page, "#padTabs"), await flat(page, "#padTabs"))
+
+        # 개별 올리기 → 새 회의록
+        await page.click('.note:has-text("블로그 3편") [data-note-move]')
+        await page.wait_for_timeout(340)
+        check("개별 올리기는 1개만", "메모 1개" in await page.inner_text("#moveDesc"), await page.inner_text("#moveDesc"))
+        await page.click("#moveNew")
+        await page.wait_for_timeout(700)
+        check("새 회의록 작성 시트 열림", await page.is_visible("#meetSheet"))
+        new_memo = await page.input_value("#mMemo")
+        check("새 회의록 메모 미리 채움", "[메모 반영 · " in new_memo and "블로그 3편에 샤워가운 사진을 먼저 넣기" in new_memo, new_memo[:120])
+        check("새 회의록 머리말 작성자 함께", f"[메모 반영 · {stamp} 함께]" in new_memo, new_memo[:60])
+        check("새 회의록 제목은 비어 있음", await page.input_value("#mTitle") == "")
+        check("회의록 5편으로 늘어남", await page.evaluate("() => window.__lcs.state.meetings.length") == 5)
+        check("새 회의록으로 올린 메모는 반영 처리", await page.evaluate("() => window.__lcs.state.notes.filter(n => !n.movedTo).length") == 1)
+        await page.click("#meetClose")
+        await page.wait_for_timeout(340)
+        check("메모장 배지 1(되돌린 메모)", await page.inner_text("#padBadge") == "1", await page.inner_text("#padBadge"))
+        saved = await page.evaluate("() => JSON.parse(localStorage.getItem('lcs-minutes.v1'))")
+        check("메모 localStorage 저장", len(saved.get("notes", [])) == 3, str(len(saved.get("notes", []))))
+
+        # ═════════ 6-4. 메모장 · 함께 공유(Firebase) ═════════
+        print("\n[6-4] 메모장 · 함께 공유")
+        room2 = "PAD" + "".join(random.choice(string.ascii_uppercase + "23456789") for _ in range(5))
+        room2_url = f"{FB}/lcs_minutes_rooms/{room2}"
+        p1ctx, pa2 = await new_page(browser, 390, 844, label="padA")
+        await goto(pa2, port, f"?room={room2}")
+        try:
+            await pa2.wait_for_function("() => ['live','polling'].includes(window.__lcs.net.mode)", timeout=25000)
+        except Exception as exc:
+            warn("메모장 방 연결", str(exc))
+        check("메모장 방 연결", await pa2.evaluate("() => window.__lcs.net.mode") in ("live", "polling"))
+
+        await pa2.click("#padEntry")
+        await pa2.wait_for_timeout(320)
+        await pa2.fill("#padInput", f"공유 메모장 {room2} 첫 메모")
+        await pa2.click("#padAdd")
+        await pa2.wait_for_timeout(2400)
+        remote = http_json("GET", f"{room2_url}/scratchpad.json") or {}
+        texts = [v.get("text") for v in remote.values() if isinstance(v, dict)]
+        check("서버 scratchpad 에 메모 저장", f"공유 메모장 {room2} 첫 메모" in texts, str(texts))
+
+        p2ctx, pb2 = await new_page(browser, 390, 844, label="padB")
+        await goto(pb2, port, f"?room={room2}")
+        try:
+            await pb2.wait_for_function("() => window.__lcs.state.notes.length > 0", timeout=25000)
+            got_note = True
+        except Exception:
+            got_note = False
+        check("B 기기 메모 수신", got_note and await pb2.evaluate("() => window.__lcs.state.notes.length") == 1)
+        await pb2.click("#padEntry")
+        await pb2.wait_for_timeout(340)
+        check("B 메모장에 내용 표시", f"공유 메모장 {room2}" in await pb2.inner_text("#padList"))
+
+        await pb2.click("#padList [data-note-edit]")
+        await pb2.wait_for_timeout(250)
+        await pb2.fill("#padList [data-edit-text]", f"공유 메모장 {room2} 윤선이 고침")
+        await pb2.click("#padList [data-edit-save]")
+        await pb2.wait_for_timeout(2400)
+        try:
+            await pa2.wait_for_function("() => document.body.innerText.includes('윤선이 고침')", timeout=20000)
+            check("A 기기에 수정 반영", True)
+        except Exception:
+            check("A 기기에 수정 반영", False, "20초 안에 반영 안 됨")
+
+        await pb2.evaluate("() => { window.confirm = () => true; }")
+        await pb2.click("#padList [data-note-del]")
+        await pb2.wait_for_timeout(2400)
+        left = http_json("GET", f"{room2_url}/scratchpad.json")
+        left_vals = [v for v in (left or {}).values() if isinstance(v, dict)]
+        check("서버에서도 메모 삭제(남은 건 지움 표시만)",
+              all(v.get("deleted") is True for v in left_vals), str(left)[:160])
+        try:
+            await pa2.wait_for_function("() => window.__lcs.state.notes.length === 0", timeout=20000)
+            check("A 기기에서도 삭제 반영", True)
+        except Exception:
+            check("A 기기에서도 삭제 반영", False, "20초 안에 반영 안 됨")
+
+        # 올리기 → 새 회의록 → 두 기기 동기화
+        await pa2.fill("#padInput", f"공유 메모장 {room2} 두 번째 메모")
+        await pa2.click("#padAdd")
+        await pa2.wait_for_timeout(500)
+        await pa2.click("#padList [data-note-move]")
+        await pa2.wait_for_timeout(340)
+        await pa2.click("#moveNew")
+        await pa2.wait_for_timeout(700)
+        await pa2.fill("#mTitle", f"메모장 회의 {room2}")
+        await pa2.wait_for_timeout(2600)
+        remote = http_json("GET", f"{room2_url}.json") or {}
+        recs = remote.get("records") or {}
+        made = [r for r in recs.values() if isinstance(r, dict) and r.get("title") == f"메모장 회의 {room2}"]
+        check("메모장에서 만든 새 회의록이 서버에 올라감", len(made) == 1, str(len(recs)))
+        if made:
+            check("서버 회의록 메모에 [메모 반영] 블록", "[메모 반영 · " in (made[0].get("memo") or ""))
+            check("서버 회의록 메모에 메모 내용", f"공유 메모장 {room2} 두 번째 메모" in (made[0].get("memo") or ""))
+        try:
+            await pb2.wait_for_function(
+                f"() => document.querySelector('#listWrap').innerText.includes('메모장 회의 {room2}')", timeout=20000)
+            check("B 기기에 새 회의록 수신", True)
+        except Exception:
+            check("B 기기에 새 회의록 수신", False, "20초 안에 반영 안 됨")
+
+        try:
+            http_json("DELETE", f"{room2_url}.json")
+            check("메모장 테스트 방 정리", True)
+        except Exception as exc:
+            warn("메모장 테스트 방 정리", str(exc))
 
         # ═════════ 7. PC 1280 ═════════
         print("\n[7] PC 1280")

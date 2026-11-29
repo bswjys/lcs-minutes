@@ -7,7 +7,9 @@
   const STORE_KEY = 'lcs-minutes.v1';
   const SHARE_KEY = 'lcs-minutes.share.v1';
   const DIRTY_KEY = 'lcs-minutes.dirty.v1';
+  const NOTE_DIRTY_KEY = 'lcs-minutes.notedirty.v1';
   const LAST_CAT_KEY = 'lcs-minutes.lastcat.v1';
+  const PAD_AUTHOR_KEY = 'lcs-minutes.padauthor.v1';
 
   // 수유 앱·하트노트와 같은 Firebase Realtime Database. 회의록은 /lcs_minutes_rooms/{방} 에만 저장해요.
   const DEFAULT_FIREBASE_URL = 'https://baby-feeding-9f820-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -94,11 +96,15 @@
   }
 
   /* ───────── 상태 ───────── */
-  let state = { meetings: [], tomb: {} };
-  const ui = { filter: 'all', q: '', meetingId: null, taskWho: 'all', doneOpen: false };
+  let state = { meetings: [], notes: [], tomb: {} };
+  const ui = {
+    filter: 'all', q: '', meetingId: null, taskWho: 'all', doneOpen: false,
+    padTab: 'open', padAuthor: 'both', padSelected: new Set(), padEditId: null, moveIds: [],
+  };
 
   function isCat(k) { return !!CAT[k]; }
   function isPerson(k) { return !!PERSON[k]; }
+  function isAuthor(k) { return k === 'both' || isPerson(k); }
 
   function normTask(t) {
     if (!t || typeof t !== 'object') return null;
@@ -132,6 +138,27 @@
     };
   }
 
+  function normNote(n) {
+    if (!n || typeof n !== 'object') return null;
+    const text = typeof n.text === 'string' ? n.text.slice(0, 2000) : '';
+    if (!text.trim()) return null;
+    const mv = n.movedTo && typeof n.movedTo === 'object' && typeof n.movedTo.meetingId === 'string'
+      ? {
+        meetingId: n.movedTo.meetingId.slice(0, 40),
+        meetingTitle: typeof n.movedTo.meetingTitle === 'string' ? n.movedTo.meetingTitle.slice(0, 160) : '',
+        at: Number(n.movedTo.at) || Date.now(),
+      }
+      : null;
+    return {
+      id: typeof n.id === 'string' && n.id ? n.id.slice(0, 40) : newId('n'),
+      text,
+      author: isAuthor(n.author) ? n.author : 'both',
+      createdAt: Number(n.createdAt) || Date.now(),
+      updatedAt: Number(n.updatedAt) || Date.now(),
+      movedTo: mv,
+    };
+  }
+
   function load() {
     try {
       const raw = localStorage.getItem(STORE_KEY);
@@ -139,6 +166,9 @@
       const d = JSON.parse(raw);
       if (Array.isArray(d.meetings)) {
         state.meetings = d.meetings.map(normMeeting).filter(Boolean);
+      }
+      if (Array.isArray(d.notes)) {
+        state.notes = d.notes.map(normNote).filter(Boolean);
       }
       if (d.tomb && typeof d.tomb === 'object') {
         Object.keys(d.tomb).forEach((k) => {
@@ -151,7 +181,7 @@
 
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ meetings: state.meetings, tomb: state.tomb }));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ meetings: state.meetings, notes: state.notes, tomb: state.tomb }));
     } catch (e) { /* 저장 공간이 부족해도 앱은 계속 */ }
   }
 
@@ -226,6 +256,7 @@
   function renderHome() {
     sortMeetings();
     renderStats();
+    renderPadEntry();
     renderTodoStrip();
     renderCatChips();
     renderList();
@@ -354,6 +385,298 @@
     $('listFoot').textContent = q || ui.filter !== 'all'
       ? `${items.length}편 찾았어요`
       : `최근 회의록 ${state.meetings.length}편 · 오래된 순으로도 쌓여요`;
+  }
+
+  /* ───────── 📝 메모장 ───────── */
+  function openNotes() {
+    return state.notes.filter((n) => !n.movedTo).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  }
+
+  function movedNotes() {
+    return state.notes
+      .filter((n) => n.movedTo)
+      .sort((a, b) => ((b.movedTo && b.movedTo.at) || 0) - ((a.movedTo && a.movedTo.at) || 0));
+  }
+
+  function renderPadEntry() {
+    const badge = $('padBadge');
+    if (!badge) return;
+    const n = openNotes().length;
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.hidden = n === 0;
+    $('padEntrySub').textContent = n
+      ? `아직 올리지 않은 메모 ${n}개`
+      : '떠오른 생각을 적어 두고 회의록으로 옮겨요';
+  }
+
+  function padWhen(ts) {
+    const d = new Date(ts || Date.now());
+    return `${fmtCardDate(dateKey(d))} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function noteTargetTitle(n) {
+    if (!n || !n.movedTo) return '';
+    const m = state.meetings.find((x) => x.id === n.movedTo.meetingId);
+    return (m ? m.title : n.movedTo.meetingTitle) || '제목 없는 회의록';
+  }
+
+  function selectedNotes() {
+    const out = [];
+    ui.padSelected.forEach((id) => {
+      const n = state.notes.find((x) => x.id === id);
+      if (n && !n.movedTo) out.push(n);
+    });
+    return out.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  }
+
+  function noteCardHtml(n, isMoved) {
+    const editing = ui.padEditId === n.id;
+    const picked = ui.padSelected.has(n.id);
+    const cls = ['note', picked ? 'picked' : '', isMoved ? 'moved' : ''].filter(Boolean).join(' ');
+    const author = n.author === 'both' ? '함께' : whoShort(n.author);
+    return `<article class="${cls}" data-note="${esc(n.id)}">
+      ${isMoved ? '' : `<button type="button" class="note-pick" data-pick="${esc(n.id)}" aria-pressed="${picked ? 'true' : 'false'}" aria-label="메모 선택">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.4 4.4L19 7.3"/></svg>
+      </button>`}
+      <div class="note-main">
+        <div class="note-meta">
+          <span class="who who-${n.author}">${esc(author)}</span>
+          <span class="note-date">${esc(padWhen(n.createdAt))}</span>
+          ${isMoved ? `<span class="note-moved-badge">반영됨 · ${esc(noteTargetTitle(n))}</span>` : ''}
+        </div>
+        ${editing
+          ? `<textarea class="note-edit" data-edit-text="${esc(n.id)}" rows="3" maxlength="2000" aria-label="메모 수정">${esc(n.text)}</textarea>
+             <div class="note-actions">
+               <button type="button" class="note-act save" data-edit-save="${esc(n.id)}">저장</button>
+               <button type="button" class="note-act" data-edit-cancel="1">취소</button>
+             </div>`
+          : `<p class="note-text">${esc(n.text)}</p>
+             <div class="note-actions">
+               ${isMoved
+                 ? `<button type="button" class="note-act" data-note-restore="${esc(n.id)}">되돌리기</button>
+                    <button type="button" class="note-act move" data-note-del="${esc(n.id)}">비우기</button>`
+                 : `<button type="button" class="note-act" data-note-edit="${esc(n.id)}">수정</button>
+                    <button type="button" class="note-act" data-note-del="${esc(n.id)}">삭제</button>
+                    <button type="button" class="note-act move" data-note-move="${esc(n.id)}">📤 올리기</button>`}
+             </div>`}
+      </div>
+    </article>`;
+  }
+
+  function renderPad() {
+    if (!$('padSheet')) return;
+    const open = openNotes();
+    const moved = movedNotes();
+    const tab = ui.padTab === 'moved' ? 'moved' : 'open';
+    ui.padTab = tab;
+
+    $('padTabs').innerHTML = [
+      `<button type="button" class="chip" data-padtab="open" aria-pressed="${tab === 'open'}">남은 메모 <span class="n">${open.length}</span></button>`,
+      `<button type="button" class="chip" data-padtab="moved" aria-pressed="${tab === 'moved'}">반영됨 <span class="n">${moved.length}</span></button>`,
+    ].join('');
+    $('padAuthorChips').innerHTML = AUTHORS.map((p) => (`<button type="button" class="chip" data-padauthor="${p.key}" aria-pressed="${ui.padAuthor === p.key}">${esc(p.short)}</button>`)).join('');
+
+    const rows = tab === 'moved' ? moved : open;
+    $('padList').innerHTML = rows.length
+      ? rows.map((n) => noteCardHtml(n, tab === 'moved')).join('')
+      : (tab === 'moved'
+        ? '<div class="note-empty"><b>아직 옮긴 메모가 없어요</b><br>회의록으로 올리면 여기에 모여요.</div>'
+        : '<div class="note-empty"><b>메모장이 비어 있어요</b><br>위에 편하게 적어 두세요. 회의록으로 옮길 때까지 여기 남아 있어요.</div>');
+
+    $('padFoot').textContent = tab === 'moved'
+      ? '반영된 메모를 지워도 이미 올린 회의록은 그대로예요.'
+      : '메모를 골라 ‘올리기’를 누르면 회의록의 나눈 이야기로 이어 붙여요.';
+
+    $('padActions').hidden = tab === 'moved';
+    const sel = selectedNotes().length;
+    const btn = $('padMoveSelected');
+    btn.textContent = `선택한 ${sel}개 올리기`;
+    btn.disabled = sel === 0;
+
+    if (ui.padEditId) {
+      const ta = $('padList').querySelector(`[data-edit-text="${ui.padEditId}"]`);
+      if (ta) setTimeout(() => { try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) { /* 무시 */ } }, 60);
+    }
+  }
+
+  function loadPadAuthor() {
+    try {
+      const k = localStorage.getItem(PAD_AUTHOR_KEY);
+      if (isAuthor(k)) ui.padAuthor = k;
+    } catch (e) { /* 무시 */ }
+  }
+
+  function openPad() {
+    ui.padTab = 'open';
+    ui.padEditId = null;
+    ui.padSelected.clear();
+    renderPad();
+    openSheet($('padSheet'));
+    setTimeout(() => autoSize($('padInput'), 76), 80);
+  }
+
+  function addNote() {
+    const el = $('padInput');
+    if (!el) return null;
+    const text = String(el.value || '').trim();
+    if (!text) {
+      toast('메모할 내용을 적어 주세요');
+      try { el.focus(); } catch (e) { /* 무시 */ }
+      return null;
+    }
+    const n = normNote({ id: newId('n'), text, author: ui.padAuthor, createdAt: Date.now(), updatedAt: Date.now(), movedTo: null });
+    if (!n) return null;
+    state.notes.push(n);
+    el.value = '';
+    autoSize(el, 76);
+    save();
+    markNoteDirty(n.id);
+    ui.padTab = 'open';
+    ui.padEditId = null;
+    renderPad();
+    renderPadEntry();
+    toast('메모장에 담아 뒀어요 📝');
+    return n;
+  }
+
+  function saveNoteEdit(id) {
+    const n = state.notes.find((x) => x.id === id);
+    const ta = $('padList').querySelector(`[data-edit-text="${id}"]`);
+    if (!n || !ta) return;
+    const text = String(ta.value || '').trim();
+    if (!text) {
+      toast('내용을 적어 주세요');
+      try { ta.focus(); } catch (e) { /* 무시 */ }
+      return;
+    }
+    n.text = text.slice(0, 2000);
+    n.updatedAt = Date.now();
+    ui.padEditId = null;
+    save();
+    markNoteDirty(n.id);
+    renderPad();
+    renderPadEntry();
+    toast('메모를 고쳤어요');
+  }
+
+  function deleteNote(id) {
+    const n = state.notes.find((x) => x.id === id);
+    if (!n) return;
+    const msg = n.movedTo
+      ? '이 메모를 메모장에서 지울까요?\n이미 올린 회의록은 그대로 남아요.'
+      : '이 메모를 지울까요?';
+    if (!window.confirm(msg)) return;
+    state.tomb[id] = Date.now();
+    state.notes = state.notes.filter((x) => x.id !== id);
+    ui.padSelected.delete(id);
+    if (ui.padEditId === id) ui.padEditId = null;
+    save();
+    markNoteDirty(id);
+    renderPad();
+    renderPadEntry();
+    toast(n.movedTo ? '메모장에서 비웠어요' : '메모를 지웠어요');
+  }
+
+  function restoreNote(id) {
+    const n = state.notes.find((x) => x.id === id);
+    if (!n) return;
+    n.movedTo = null;
+    n.updatedAt = Date.now();
+    save();
+    markNoteDirty(n.id);
+    ui.padTab = 'open';
+    renderPad();
+    renderPadEntry();
+    toast('다시 남은 메모로 옮겼어요');
+  }
+
+  function noteBlock(n) {
+    const d = new Date(n.createdAt || Date.now());
+    return `[메모 반영 · ${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${whoShort(n.author)}]\n${String(n.text || '').trim()}`;
+  }
+
+  function appendNotesToMeeting(m, notes) {
+    const blocks = notes.map(noteBlock).join('\n\n');
+    const base = String(m.memo || '').replace(/\s+$/, '');
+    m.memo = ((base ? `${base}\n\n` : '') + blocks).slice(0, 12000);
+    touch(m);
+  }
+
+  function archiveNotes(notes, m) {
+    const at = Date.now();
+    notes.forEach((n) => {
+      n.movedTo = { meetingId: m.id, meetingTitle: m.title || '제목 없는 회의록', at };
+      n.updatedAt = at;
+      markNoteDirty(n.id);
+    });
+    save();
+    renderPadEntry();
+  }
+
+  function memoLineCount(s) {
+    const t = String(s || '').trim();
+    return t ? t.split(/\r?\n/).filter((x) => x.trim()).length : 0;
+  }
+
+  function renderMoveSheet() {
+    const n = ui.moveIds.length;
+    $('moveDesc').textContent = `메모 ${n}개를 고른 회의록의 ‘나눈 이야기’ 끝에 붙여 넣어요.`;
+    const rows = state.meetings.slice();
+    $('moveList').innerHTML = rows.length ? rows.map((m) => {
+      const lines = memoLineCount(m.memo);
+      return `<button type="button" class="move-row" data-move-to="${esc(m.id)}">
+        <span class="cat cat-${m.category}">${CAT[m.category].emoji} ${esc(CAT[m.category].label)}</span>
+        <span class="move-row-main">
+          <b>${esc(m.title || '제목 없는 회의록')}</b>
+          <small>${esc(fmtCardDate(m.date))} · ${lines ? `나눈 이야기 ${lines}줄` : '나눈 이야기 비어 있음'}</small>
+        </span>
+        <span class="move-row-arrow" aria-hidden="true">›</span>
+      </button>`;
+    }).join('') : '<p class="move-empty">아직 회의록이 없어요.<br>위의 <b>새 회의록으로 만들기</b>로 바로 시작하면 돼요.</p>';
+  }
+
+  function openMoveSheet(ids) {
+    const want = Array.isArray(ids) ? ids.filter((id) => state.notes.some((n) => n.id === id && !n.movedTo)) : null;
+    if (want) {
+      ui.padSelected.clear();
+      want.forEach((id) => ui.padSelected.add(id));
+      renderPad();
+    }
+    ui.moveIds = selectedNotes().map((n) => n.id);
+    if (!ui.moveIds.length) { toast('먼저 올릴 메모를 골라 주세요'); return; }
+    renderMoveSheet();
+    openSheet($('moveSheet'));
+  }
+
+  function moveNotesTo(meetingId) {
+    const m = state.meetings.find((x) => x.id === meetingId);
+    const notes = ui.moveIds.map((id) => state.notes.find((n) => n.id === id)).filter((n) => n && !n.movedTo);
+    if (!m) return;
+    if (!notes.length) { toast('올릴 메모가 없어요'); return; }
+    appendNotesToMeeting(m, notes);
+    archiveNotes(notes, m);
+    closeSheet($('moveSheet'));
+    ui.moveIds = [];
+    ui.padSelected.clear();
+    if (!$('padSheet').hidden) { ui.padTab = 'open'; renderPad(); }
+    toast(`메모 ${notes.length}개를 ‘${m.title || '제목 없는 회의록'}’에 올렸어요`);
+  }
+
+  function moveToNewMeeting() {
+    const notes = ui.moveIds.map((id) => state.notes.find((n) => n.id === id)).filter((n) => n && !n.movedTo);
+    if (!notes.length) { toast('올릴 메모가 없어요'); return; }
+    const authors = Array.from(new Set(notes.map((n) => n.author)));
+    const author = authors.length === 1 ? authors[0] : 'both';
+    const memo = notes.map(noteBlock).join('\n\n');
+    closeSheet($('moveSheet'));
+    if (!$('padSheet').hidden) closeSheet($('padSheet'));
+    ui.moveIds = [];
+    ui.padSelected.clear();
+    ui.padTab = 'open';
+    const m = createMeeting({ memo, author });
+    archiveNotes(notes, m);
+    renderPadEntry();
+    toast(`새 회의록에 메모 ${notes.length}개를 옮겼어요`);
   }
 
   /* ───────── 회의록 상세 ───────── */
@@ -490,11 +813,14 @@
     }, 700);
   }
 
-  function createMeeting() {
+  function createMeeting(opts) {
+    const o = opts || {};
     const m = normMeeting({
-      id: newId('m'), date: todayKey(), title: '', category: lastCat(),
-      author: 'both', people: ['seungu', 'yunseon'],
-      memo: '', decisions: '', tasks: [],
+      id: newId('m'), date: todayKey(), title: typeof o.title === 'string' ? o.title : '',
+      category: isCat(o.category) ? o.category : lastCat(),
+      author: isAuthor(o.author) ? o.author : 'both', people: ['seungu', 'yunseon'],
+      memo: typeof o.memo === 'string' ? o.memo.slice(0, 12000) : '',
+      decisions: '', tasks: [],
       createdAt: Date.now(), updatedAt: Date.now(),
     });
     state.meetings.push(m);
@@ -640,8 +966,10 @@
   const net = {
     mode: 'local', es: null, pollTimer: null, watchTimer: null, lastEvent: 0,
     restarts: 0, fails: 0, mirror: null, dirty: new Set(), flushing: false, joined: false,
+    noteDirty: new Set(), noteFlushing: false,
   };
   let flushTimer = null;
+  let noteFlushTimer = null;
 
   function normDb(u) {
     let s = String(u || '').trim();
@@ -663,6 +991,7 @@
   function roomBase() { return `${share.url}/${ROOM_ROOT}/${encodeURIComponent(share.room)}`; }
   function roomUrl() { return `${roomBase()}.json`; }
   function recordUrl(id) { return `${roomBase()}/records/${encodeURIComponent(id)}.json`; }
+  function noteUrl(id) { return `${roomBase()}/scratchpad/${encodeURIComponent(id)}.json`; }
   function inviteLink() { return `${APP_URL}?room=${encodeURIComponent(share.room)}`; }
   function randomRoom() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -697,6 +1026,10 @@
       const arr = JSON.parse(localStorage.getItem(DIRTY_KEY) || '[]');
       if (Array.isArray(arr)) arr.forEach((k) => { if (typeof k === 'string') net.dirty.add(k); });
     } catch (e) { /* 무시 */ }
+    try {
+      const arr = JSON.parse(localStorage.getItem(NOTE_DIRTY_KEY) || '[]');
+      if (Array.isArray(arr)) arr.forEach((k) => { if (typeof k === 'string') net.noteDirty.add(k); });
+    } catch (e) { /* 무시 */ }
   }
 
   function persistShare() {
@@ -706,6 +1039,9 @@
   }
   function saveDirty() {
     try { localStorage.setItem(DIRTY_KEY, JSON.stringify(Array.from(net.dirty))); } catch (e) { /* 무시 */ }
+  }
+  function saveNoteDirty() {
+    try { localStorage.setItem(NOTE_DIRTY_KEY, JSON.stringify(Array.from(net.noteDirty))); } catch (e) { /* 무시 */ }
   }
 
   function setMode(mode) {
@@ -929,7 +1265,10 @@
   function localMap() {
     const map = new Map();
     state.meetings.forEach((m) => map.set(m.id, { stamp: Number(m.updatedAt) || 0, value: m }));
-    Object.keys(state.tomb).forEach((id) => map.set(id, { stamp: Number(state.tomb[id]) || 0, value: { deleted: true } }));
+    Object.keys(state.tomb).forEach((id) => {
+      if (id.charAt(0) === 'n') return; // 메모장 메모는 scratchpad 에 따로 저장해요
+      map.set(id, { stamp: Number(state.tomb[id]) || 0, value: { deleted: true } });
+    });
     return map;
   }
 
@@ -1002,6 +1341,125 @@
       // 다른 사람이 새로 적은 게 있으면 조용히 목록만 갱신
     }
     flush();
+    reconcileNotes();
+  }
+
+  /* ── 메모장 병합 ── */
+  function noteOut(n) {
+    return {
+      text: n.text, author: n.author, createdAt: n.createdAt, updatedAt: n.updatedAt,
+      movedTo: n.movedTo
+        ? { meetingId: n.movedTo.meetingId, meetingTitle: n.movedTo.meetingTitle, at: n.movedTo.at }
+        : null,
+    };
+  }
+
+  function applyRemoteNote(id, v) {
+    const i = state.notes.findIndex((n) => n.id === id);
+    if (v.deleted) {
+      if (i >= 0) state.notes.splice(i, 1);
+      state.tomb[id] = Math.max(state.tomb[id] || 0, Number(v.updatedAt) || 0);
+      ui.padSelected.delete(id);
+      if (ui.padEditId === id) ui.padEditId = null;
+      return;
+    }
+    const n = normNote(Object.assign({}, v, { id }));
+    if (!n) return;
+    if (i >= 0) {
+      if (ui.padEditId === n.id) return;
+      state.notes[i] = n;
+    } else {
+      state.notes.push(n);
+    }
+    if (state.tomb[id]) delete state.tomb[id];
+  }
+
+  function reconcileNotes() {
+    if (!net.mirror || typeof net.mirror !== 'object') return;
+    const obj = net.mirror.scratchpad;
+    const rem = new Map();
+    if (obj && typeof obj === 'object') {
+      Object.keys(obj).forEach((id) => {
+        const v = obj[id];
+        if (!v || typeof v !== 'object') return;
+        if (v.deleted) { rem.set(id, { stamp: Number(v.updatedAt) || 0, value: { deleted: true } }); return; }
+        const n = normNote(Object.assign({ id }, v));
+        if (!n) return;
+        rem.set(id, { stamp: Number(v.updatedAt) || n.updatedAt || 0, value: n });
+      });
+    }
+
+    const loc = new Map();
+    state.notes.forEach((n) => loc.set(n.id, { stamp: Number(n.updatedAt) || 0, value: n }));
+    Object.keys(state.tomb).forEach((id) => {
+      if (id.charAt(0) !== 'n') return;
+      loc.set(id, { stamp: Number(state.tomb[id]) || 0, value: { deleted: true } });
+    });
+
+    const push = [];
+    let changed = false;
+    rem.forEach((r, id) => {
+      const l = loc.get(id);
+      if (!l || r.stamp > l.stamp) {
+        applyRemoteNote(id, r.value);
+        changed = true;
+      } else if (l.stamp > r.stamp) {
+        push.push(id);
+      }
+    });
+    loc.forEach((l, id) => { if (!rem.has(id)) push.push(id); });
+
+    if (changed) {
+      save();
+      renderPadEntry();
+      if (!$('padSheet').hidden) renderPad();
+    }
+    if (push.length) {
+      push.forEach((id) => net.noteDirty.add(id));
+      saveNoteDirty();
+      flushNotes();
+    }
+  }
+
+  function markNoteDirty(id) {
+    if (!roomReady()) return;
+    net.noteDirty.add(id);
+    saveNoteDirty();
+    clearTimeout(noteFlushTimer);
+    noteFlushTimer = setTimeout(flushNotes, 400);
+  }
+
+  function flushNotes() {
+    if (net.noteFlushing) return;
+    if (!shared() || !net.joined) return;
+    if (navigator.onLine === false) { setMode('offline'); return; }
+    if (net.noteDirty.size === 0) return;
+
+    net.noteFlushing = true;
+    const ids = Array.from(net.noteDirty);
+    const step = (k) => {
+      if (k >= ids.length) {
+        net.noteFlushing = false;
+        if (net.noteDirty.size) setTimeout(flushNotes, 700);
+        return;
+      }
+      const id = ids[k];
+      let body = null;
+      const n = state.notes.find((x) => x.id === id);
+      if (n) body = noteOut(n);
+      else if (state.tomb[id]) body = { deleted: true, updatedAt: state.tomb[id] };
+      else { net.noteDirty.delete(id); saveNoteDirty(); step(k + 1); return; }
+
+      fbRequest('PUT', noteUrl(id), body).then(() => {
+        net.noteDirty.delete(id);
+        saveNoteDirty();
+        step(k + 1);
+      }).catch(() => {
+        net.noteFlushing = false;
+        if (navigator.onLine === false) setMode('offline');
+      });
+    };
+    step(0);
   }
 
   function markDirty(id) {
@@ -1051,8 +1509,10 @@
     Object.keys(state.tomb).forEach((id) => {
       if (now - state.tomb[id] < TOMB_KEEP_MS) return;
       delete state.tomb[id];
+      const isNote = id.charAt(0) === 'n';
       if (net.mirror && net.mirror.records) delete net.mirror.records[id];
-      fbRequest('DELETE', recordUrl(id)).catch(() => { /* 다음 기회에 */ });
+      if (isNote && net.mirror && net.mirror.scratchpad) delete net.mirror.scratchpad[id];
+      fbRequest('DELETE', isNote ? noteUrl(id) : recordUrl(id)).catch(() => { /* 다음 기회에 */ });
     });
     save();
   }
@@ -1082,7 +1542,9 @@
     stopPolling();
     net.mirror = null;
     net.dirty.clear();
+    net.noteDirty.clear();
     saveDirty();
+    saveNoteDirty();
     setMode('local');
     closeSheet($('shareSheet'));
     toast('함께 공유를 껐어요 · 이 기기에만 저장해요');
@@ -1170,6 +1632,7 @@
   /* ───────── 이벤트 ───────── */
   function bindHome() {
     $('fabNew').addEventListener('click', () => createMeeting());
+    $('padEntry').addEventListener('click', openPad);
     $('ovTasks').addEventListener('click', openTasksSheet);
     $('tsAll').addEventListener('click', openTasksSheet);
     $('ovMeetings').addEventListener('click', () => {
@@ -1342,6 +1805,64 @@
     });
   }
 
+  function bindPadSheet() {
+    $('padClose').addEventListener('click', () => closeSheet($('padSheet')));
+    $('padSheet').addEventListener('click', (e) => { if (e.target === $('padSheet')) closeSheet($('padSheet')); });
+    $('padAdd').addEventListener('click', () => { addNote(); });
+    $('padInput').addEventListener('input', (e) => autoSize(e.target, 76));
+    $('padInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); addNote(); }
+    });
+    $('padAuthorChips').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-padauthor]');
+      if (!b) return;
+      ui.padAuthor = b.dataset.padauthor;
+      try { localStorage.setItem(PAD_AUTHOR_KEY, ui.padAuthor); } catch (err) { /* 무시 */ }
+      renderPad();
+    });
+    $('padTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-padtab]');
+      if (!b) return;
+      ui.padTab = b.dataset.padtab === 'moved' ? 'moved' : 'open';
+      ui.padEditId = null;
+      ui.padSelected.clear();
+      renderPad();
+    });
+    $('padMoveSelected').addEventListener('click', () => openMoveSheet(null));
+    $('padList').addEventListener('click', (e) => {
+      const el = e.target.closest('button');
+      if (!el) return;
+      if (el.dataset.pick) {
+        const id = el.dataset.pick;
+        if (ui.padSelected.has(id)) ui.padSelected.delete(id); else ui.padSelected.add(id);
+        renderPad();
+        return;
+      }
+      if (el.dataset.noteEdit) { ui.padEditId = el.dataset.noteEdit; renderPad(); return; }
+      if (el.dataset.editSave) { saveNoteEdit(el.dataset.editSave); return; }
+      if (el.dataset.editCancel) { ui.padEditId = null; renderPad(); return; }
+      if (el.dataset.noteDel) { deleteNote(el.dataset.noteDel); return; }
+      if (el.dataset.noteRestore) { restoreNote(el.dataset.noteRestore); return; }
+      if (el.dataset.noteMove) { openPadSheetMove(el.dataset.noteMove); }
+    });
+  }
+
+  function openPadSheetMove(id) {
+    ui.padSelected.clear();
+    ui.padSelected.add(id);
+    openMoveSheet([id]);
+  }
+
+  function bindMoveSheet() {
+    $('moveClose').addEventListener('click', () => closeSheet($('moveSheet')));
+    $('moveSheet').addEventListener('click', (e) => { if (e.target === $('moveSheet')) closeSheet($('moveSheet')); });
+    $('moveNew').addEventListener('click', moveToNewMeeting);
+    $('moveList').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-move-to]');
+      if (b) moveNotesTo(b.dataset.moveTo);
+    });
+  }
+
   function bindTasksSheet() {
     $('tasksClose').addEventListener('click', () => closeSheet($('tasksSheet')));
     $('tasksSheet').addEventListener('click', (e) => { if (e.target === $('tasksSheet')) closeSheet($('tasksSheet')); });
@@ -1400,6 +1921,10 @@
       closeSheet($('settingsSheet'));
       setTimeout(() => { renderShare(); openSheet($('shareSheet')); }, 180);
     });
+    $('settingsPad').addEventListener('click', () => {
+      closeSheet($('settingsSheet'));
+      setTimeout(openPad, 180);
+    });
     $('exportBtn').addEventListener('click', exportJson);
     $('importBtn').addEventListener('click', () => $('importFile').click());
     $('importFile').addEventListener('change', (e) => {
@@ -1447,10 +1972,13 @@
     sortMeetings();
 
     $('todayLine').textContent = fmtLong(todayKey());
-    $('aboutNote').textContent = `두 디렉터가 함께 쓰는 회의록 · v1 · ${state.meetings.length ? `회의록 ${state.meetings.length}편` : '시작해 보세요'}`;
+    $('aboutNote').textContent = `두 디렉터가 함께 쓰는 회의록 · v1.2 · ${state.meetings.length ? `회의록 ${state.meetings.length}편` : '시작해 보세요'}`;
 
+    loadPadAuthor();
     bindHome();
     bindMeetSheet();
+    bindPadSheet();
+    bindMoveSheet();
     bindTasksSheet();
     bindShareSheet();
     bindSettings();
