@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f2f4f6">
-<title>파이널 자료실 · LCS LAB 가정사역</title>
-<meta name="description" content="2026년 11월 30일 정리 — LCS LAB 가정사역 파이널 PDF 15종 자료실">
+<meta name="description" content="LCS LAB 가정사역 내부 자료실 — 비밀번호로 잠긴 암호화 자료 보관함">
+<title>LCS LAB 자료실</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <style>
   :root{
@@ -18,6 +18,7 @@
     --line:#e5e8eb;
     --blue:#3182f6;
     --blue-weak:#e8f3ff;
+    --red:#f04452;
     --radius:20px;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -30,19 +31,88 @@
     line-height:1.5;
     letter-spacing:-0.01em;
     -webkit-text-size-adjust:100%;
-    padding:0 0 40px;
+    padding:0;
   }
   a{color:inherit;text-decoration:none}
+  button{font-family:inherit}
+  .wrap{max-width:760px;margin:0 auto;padding:0 20px 40px}
 
-  .wrap{max-width:760px;margin:0 auto;padding:0 20px}
-
-  /* ── 상단 ── */
-  header.hero{padding:40px 0 8px}
+  /* ── 잠금 화면 ── */
+  .lockwrap{
+    min-height:100vh;min-height:100svh;
+    display:flex;align-items:center;justify-content:center;
+    padding:28px 20px 40px;
+  }
+  .lockcard{
+    width:100%;max-width:400px;background:var(--card);border-radius:24px;
+    padding:30px 24px 24px;box-shadow:0 6px 26px rgba(25,31,40,.07);
+  }
+  .lockicon{
+    width:56px;height:56px;border-radius:18px;background:var(--blue-weak);
+    display:flex;align-items:center;justify-content:center;font-size:27px;
+    margin-bottom:16px;
+  }
   .brand{
     display:inline-flex;align-items:center;gap:6px;
     font-size:13px;font-weight:700;color:var(--blue);
     background:var(--blue-weak);border-radius:999px;padding:6px 12px;
   }
+  .lockcard h1{font-size:26px;line-height:1.28;font-weight:800;letter-spacing:-0.03em;margin:14px 0 8px}
+  .lock-sub{color:var(--ink-2);font-size:15px;margin:0 0 22px;line-height:1.55}
+  .field{position:relative;margin-bottom:10px}
+  #pw{
+    width:100%;height:54px;border:1.5px solid var(--line);background:#f9fafb;
+    border-radius:14px;padding:0 16px 0 46px;
+    font-size:17px;font-weight:600;color:var(--ink);letter-spacing:0.02em;
+    outline:none;transition:border-color .15s ease, background .15s ease;
+    -webkit-appearance:none;appearance:none;
+  }
+  #pw::placeholder{color:var(--ink-3);font-weight:500;letter-spacing:-0.01em}
+  #pw:focus{border-color:var(--blue);background:#fff}
+  #pw.bad{border-color:var(--red);background:#fff5f6}
+  .field .k{position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:18px;opacity:.55}
+  .remember{
+    display:flex;align-items:center;gap:9px;
+    font-size:14.5px;color:var(--ink-2);font-weight:600;
+    padding:6px 2px 14px;cursor:pointer;user-select:none;
+  }
+  .remember input{
+    width:20px;height:20px;accent-color:var(--blue);margin:0;flex:none;
+  }
+  #lockBtn{
+    width:100%;height:54px;border:0;border-radius:14px;
+    background:var(--blue);color:#fff;font-size:16.5px;font-weight:800;
+    letter-spacing:-0.01em;cursor:pointer;transition:background .15s ease;
+  }
+  #lockBtn:disabled{background:#b0cdfb;cursor:default}
+  #lockBtn:active:not(:disabled){background:#1b64da}
+  .err{
+    min-height:20px;margin:10px 2px 0;font-size:13.5px;font-weight:700;
+    color:var(--red);line-height:1.45;
+  }
+  .lock-foot{
+    margin:18px 0 0;padding-top:16px;border-top:1px solid var(--line);
+    font-size:12.5px;color:var(--ink-3);line-height:1.6;text-align:center;
+  }
+  @keyframes shake{
+    0%,100%{transform:translateX(0)}
+    20%{transform:translateX(-6px)}
+    40%{transform:translateX(6px)}
+    60%{transform:translateX(-4px)}
+    80%{transform:translateX(4px)}
+  }
+  .shake{animation:shake .34s ease}
+
+  /* ── 상단 ── */
+  header.hero{padding:34px 0 8px}
+  .hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .locktop{
+    display:inline-flex;align-items:center;gap:5px;
+    height:36px;padding:0 14px;border:0;border-radius:999px;
+    background:#fff;color:var(--ink-2);font-size:13.5px;font-weight:700;
+    box-shadow:0 1px 3px rgba(0,0,0,.05);cursor:pointer;
+  }
+  .locktop:active{background:#e9edf1}
   h1{font-size:30px;line-height:1.25;font-weight:800;letter-spacing:-0.03em;margin:16px 0 8px}
   .sub{color:var(--ink-2);font-size:15px;margin:0}
   .sub b{color:var(--ink);font-weight:700}
@@ -53,6 +123,8 @@
     box-shadow:0 1px 2px rgba(0,0,0,.03);
   }
   .stat b{color:var(--blue);font-weight:800;font-size:15px;margin-right:3px}
+  .stat.safe{color:#0f8a5f;background:#e9f8f1}
+  .stat.safe b{color:#0f8a5f}
 
   /* ── 섹션 ── */
   section{margin-top:34px}
@@ -68,9 +140,7 @@
     background:var(--card);border-radius:var(--radius);padding:18px 18px 16px;
     box-shadow:0 1px 3px rgba(0,0,0,.04);
     display:flex;flex-direction:column;gap:6px;
-    transition:transform .12s ease, box-shadow .12s ease;
   }
-  .card:active{transform:scale(.995)}
   .card-top{display:flex;align-items:center;gap:8px;margin-bottom:2px}
   .tag{
     font-size:11.5px;font-weight:700;color:var(--blue);
@@ -81,17 +151,18 @@
   .card.new{border:1.5px solid #ffd6e4}
   .pages{margin-left:auto;font-size:12px;color:var(--ink-3);font-weight:600}
   .card h3{font-size:16.5px;font-weight:700;line-height:1.4;margin:0;letter-spacing:-0.02em}
-  .card h3 a{display:block}
   .card p{font-size:14px;color:var(--ink-2);margin:0;line-height:1.55}
   .actions{display:flex;gap:8px;margin-top:auto;padding-top:10px}
   .btn{
     flex:1;display:flex;align-items:center;justify-content:center;
-    height:44px;border-radius:12px;font-size:14.5px;font-weight:700;
+    height:44px;border:0;border-radius:12px;font-size:14.5px;font-weight:700;
+    cursor:pointer;
   }
   .btn.primary{background:var(--blue);color:#fff}
   .btn.primary:active{background:#1b64da}
   .btn.ghost{background:#f2f4f6;color:var(--ink-2)}
   .btn.ghost:active{background:#e5e8eb}
+  .btn[disabled]{opacity:.6;cursor:default}
 
   /* ── 안내 · 푸터 ── */
   .note{
@@ -110,36 +181,100 @@
     background:#fff;color:var(--ink);font-weight:700;font-size:14.5px;
     box-shadow:0 1px 3px rgba(0,0,0,.05);
   }
+
+  /* ── 토스트 ── */
+  #toast{
+    position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
+    max-width:calc(100% - 40px);
+    background:rgba(25,31,40,.94);color:#fff;font-size:14px;font-weight:600;
+    padding:12px 18px;border-radius:14px;line-height:1.45;
+    opacity:0;pointer-events:none;transition:opacity .2s ease, transform .2s ease;
+    z-index:60;text-align:center;
+  }
+  #toast.on{opacity:1;transform:translate(-50%,0)}
+
+  /* ── 팝업 차단 시 대체 패널 ── */
+  #sheet{
+    position:fixed;inset:0;background:rgba(25,31,40,.45);
+    display:none;align-items:flex-end;justify-content:center;z-index:70;
+    padding:20px;
+  }
+  #sheet.on{display:flex}
+  #sheet .box{
+    width:100%;max-width:420px;background:#fff;border-radius:22px;padding:22px;
+    box-shadow:0 -8px 30px rgba(0,0,0,.15);
+  }
+  #sheet h4{margin:0 0 6px;font-size:17px;font-weight:800;letter-spacing:-0.02em}
+  #sheet p{margin:0 0 16px;font-size:13.5px;color:var(--ink-2)}
+  #sheet .row{display:grid;gap:8px}
+  #sheet a{
+    display:flex;align-items:center;justify-content:center;height:50px;
+    border-radius:14px;font-size:15.5px;font-weight:700;
+  }
+  #sheet a.p{background:var(--blue);color:#fff}
+  #sheet a.g{background:#f2f4f6;color:var(--ink-2)}
+  [hidden]{display:none !important}
 </style>
 </head>
 <body>
-<div class="wrap">
+
+<!-- ══════════ 잠금 화면 ══════════ -->
+<div class="lockwrap" id="lock">
+  <div class="lockcard">
+    <div class="lockicon">🔒</div>
+    <span class="brand">LCS LAB 가정사역</span>
+    <h1>LCS LAB 자료실</h1>
+    <p class="lock-sub">비밀번호를 입력하면 자료를 열람할 수 있어요</p>
+
+    <form id="lockForm" autocomplete="off" novalidate>
+      <div class="field">
+        <span class="k">🔑</span>
+        <input id="pw" type="password" inputmode="text" autocomplete="current-password"
+               placeholder="자료실 비밀번호" aria-label="자료실 비밀번호" spellcheck="false">
+      </div>
+      <label class="remember" for="remember">
+        <input type="checkbox" id="remember"> 이 기기에 기억하기
+      </label>
+      <button type="submit" id="lockBtn">열기</button>
+      <p class="err" id="lockErr" role="alert"></p>
+    </form>
+
+    <p class="lock-foot">정윤선 · 백승우 디렉터의 내부 자료실<br>모든 자료는 암호화되어 보관돼요</p>
+  </div>
+</div>
+
+<!-- ══════════ 자료실 ══════════ -->
+<div class="wrap" id="app" hidden>
 
   <header class="hero">
-    <div class="brand">LCS LAB 가정사역</div>
+    <div class="hero-top">
+      <div class="brand">LCS LAB 가정사역</div>
+      <button class="locktop" id="lockNow">🔒 잠금</button>
+    </div>
     <h1>파이널 자료실</h1>
-    <p class="sub">정윤선 디렉터가 바로 꺼내 보는 <b>최종 PDF 모음</b>이에요.<br>카드를 탭하면 새 창에서 PDF가 열립니다.</p>
+    <p class="sub">정윤선 디렉터가 바로 꺼내 보는 <b>최종 PDF 모음</b>이에요.<br><b>열기</b>를 누르면 이 기기에서만 복호화되어 새 창에 PDF가 뜹니다.</p>
     <div class="stat-row">
       <span class="stat"><b>15</b>PDF</span>
       <span class="stat"><b>5</b>묶음</span>
+      <span class="stat safe"><b>🔐</b>암호화 보관</span>
       <span class="stat">2026. 11. 30 갱신</span>
     </div>
   </header>
 
   <main>
 
-    <!-- ── 0. 하트노트 앱 (11.30 추가) ── -->
+    <!-- ── 0. 하트노트 앱 ── -->
     <section>
       <div class="sec-head"><h2>📱 하트노트 앱</h2><span>부부 사랑 기록 · 새로 추가</span></div>
       <div class="list">
 
         <article class="card new">
           <div class="card-top"><span class="tag pink">설치 안내</span><span class="pages">A4 가로 1장</span></div>
-          <h3><a href="heartnote-qr-install-guide.pdf" target="_blank" rel="noopener">하트노트 QR · 웹앱 설치 안내</a></h3>
+          <h3>하트노트 QR · 웹앱 설치 안내</h3>
           <p>QR을 찍으면 하트노트(bswjys.github.io/couple-love/)가 열리고, 아이폰 사파리 · 안드로이드에서 홈 화면에 추가하는 방법을 그림처럼 따라 하게 한 장에 담았어요. 부부 공유 코드로 둘이 함께 기록하는 안내까지.</p>
           <div class="actions">
-            <a class="btn primary" href="heartnote-qr-install-guide.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="heartnote-qr-install-guide.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="heartnote-qr-install-guide.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="heartnote-qr-install-guide.pdf">다운로드</button>
           </div>
         </article>
 
@@ -153,41 +288,41 @@
 
         <article class="card">
           <div class="card-top"><span class="tag">강의안</span><span class="pages">A4 11쪽 · v1.1</span></div>
-          <h3><a href="touching-love-lecture-baek.pdf" target="_blank" rel="noopener">「만지는 사랑」 백승우 대표 디렉터 강의안</a></h3>
+          <h3>「만지는 사랑」 백승우 대표 디렉터 강의안</h3>
           <p>30분 핵심 · 60분 확장 무대 대본. OPEN–LAUGH–CRY–SMILE–CLOSE, 이력 5대 연결 포인트에 잠자리 파트(잠언 5:19)와 자기 가꿈 엔딩(막 12:31 · 엡 5:28-29 · 비포 &amp; 애프터)을 더했습니다.</p>
           <div class="actions">
-            <a class="btn primary" href="touching-love-lecture-baek.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="touching-love-lecture-baek.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="touching-love-lecture-baek.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="touching-love-lecture-baek.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">책 초안</span><span class="pages">A4 40쪽 · v0.2</span></div>
-          <h3><a href="touching-love-book-draft-40p.pdf" target="_blank" rel="noopener">『만지는 사랑』 책 초안 40쪽</a></h3>
+          <h3>『만지는 사랑』 책 초안 40쪽</h3>
           <p>공동 저자 백승우 · 정윤선. 아내의 외로움을 보듬는 창세기의 비밀 — 아담·하와 → 스킨십 → 가죽옷 → 아내와 함께하는 성공, 개역개정 43곳 대조.</p>
           <div class="actions">
-            <a class="btn primary" href="touching-love-book-draft-40p.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="touching-love-book-draft-40p.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="touching-love-book-draft-40p.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="touching-love-book-draft-40p.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">굿즈 기획</span><span class="pages">A4 11쪽 · v1.4</span></div>
-          <h3><a href="touching-love-goods-plan-v1.4.pdf" target="_blank" rel="noopener">만지는 사랑 굿즈 기획안 v1.4</a></h3>
+          <h3>만지는 사랑 굿즈 기획안 v1.4</h3>
           <p>책 · 강연 · 실천 굿즈 · 주 1회 리추얼 통합 기획. 굿즈 9종과 2인용 웨어, 미국 포옹 서비스 사례(01-B) 포함.</p>
           <div class="actions">
-            <a class="btn primary" href="touching-love-goods-plan-v1.4.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="touching-love-goods-plan-v1.4.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="touching-love-goods-plan-v1.4.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="touching-love-goods-plan-v1.4.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">첨부 기획</span><span class="pages">A4 4쪽</span></div>
-          <h3><a href="touching-love-cuddle-brief.pdf" target="_blank" rel="noopener">그 외로움을 채울 수 있는 사람 — 포옹 서비스 사례</a></h3>
+          <h3>그 외로움을 채울 수 있는 사람 — 포옹 서비스 사례</h3>
           <p>미국 포옹 서비스를 찾는 유부남, 아내에게서 채워져야 할 애정, 근원적 외로움과 배우자의 품에서 누리는 최대치의 충족감.</p>
           <div class="actions">
-            <a class="btn primary" href="touching-love-cuddle-brief.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="touching-love-cuddle-brief.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="touching-love-cuddle-brief.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="touching-love-cuddle-brief.pdf">다운로드</button>
           </div>
         </article>
 
@@ -200,11 +335,11 @@
       <div class="list">
         <article class="card">
           <div class="card-top"><span class="tag">연구 보고서</span><span class="pages">A4 8쪽</span></div>
-          <h3><a href="onnuri-marriage-school-analysis.pdf" target="_blank" rel="noopener">온누리교회 부부학교는 어떻게 부부를 훈련하는가</a></h3>
+          <h3>온누리교회 부부학교는 어떻게 부부를 훈련하는가</h3>
           <p>서빙고 온누리교회 부부 프로그램 4축, 4주 커리큘럼, '부부의 성' 강의 실태와 정윤선 디렉터 60분 특강 접목 전략.</p>
           <div class="actions">
-            <a class="btn primary" href="onnuri-marriage-school-analysis.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="onnuri-marriage-school-analysis.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="onnuri-marriage-school-analysis.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="onnuri-marriage-school-analysis.pdf">다운로드</button>
           </div>
         </article>
       </div>
@@ -217,71 +352,71 @@
 
         <article class="card">
           <div class="card-top"><span class="tag">공공기관</span><span class="pages">A4 2쪽</span></div>
-          <h3><a href="lcs-proposal-gov.pdf" target="_blank" rel="noopener">구청 · 시 — 웃고, 울고, 웃으며 집으로</a></h3>
+          <h3>구청 · 시 — 웃고, 울고, 웃으며 집으로</h3>
           <p>부부 · 부모 · 자녀, 다시 말이 통하는 30분. 종교 색채를 빼고 '가족 소통' 프레임으로 쓴 공공기관용.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-proposal-gov.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-proposal-gov.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-proposal-gov.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-proposal-gov.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">교회</span><span class="pages">A4 2쪽</span></div>
-          <h3><a href="lcs-proposal-church.pdf" target="_blank" rel="noopener">교회 — 부흥회 · 가정주일 사역 제안서</a></h3>
+          <h3>교회 — 부흥회 · 가정주일 사역 제안서</h3>
           <p>박장대소로 열고, 눈물로 마주하고, 미소로 집으로. 사역 이력과 말씀 중심으로 쓴 교회용.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-proposal-church.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-proposal-church.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-proposal-church.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-proposal-church.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">교회 대본</span><span class="pages">A4 7쪽</span></div>
-          <h3><a href="lcs-script-church-30m.pdf" target="_blank" rel="noopener">교회 30분 사역 대본</a></h3>
+          <h3>교회 30분 사역 대본</h3>
           <p>Laugh · Cry · Smile 3단 구성, 개역개정 원문 대조. 뒤편에 인쇄용 말씀 카드 9구절 부록.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-script-church-30m.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-script-church-30m.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-script-church-30m.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-script-church-30m.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">기업</span><span class="pages">A4 2쪽</span></div>
-          <h3><a href="lcs-proposal-corp.pdf" target="_blank" rel="noopener">기업 — 웃고, 울고, 웃으며 다시 일터로</a></h3>
+          <h3>기업 — 웃고, 울고, 웃으며 다시 일터로</h3>
           <p>업무 스트레스 · 번아웃을 내려놓는 30분. 임상 경력과 건강 칼럼, 방송 경력을 앞세운 리프레시 · 소통 특강.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-proposal-corp.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-proposal-corp.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-proposal-corp.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-proposal-corp.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">대학</span><span class="pages">A4 2쪽</span></div>
-          <h3><a href="lcs-proposal-univ.pdf" target="_blank" rel="noopener">대학 — 웃고, 울고, 웃으며 다시 캠퍼스로</a></h3>
+          <h3>대학 — 웃고, 울고, 웃으며 다시 캠퍼스로</h3>
           <p>진로 불안 · 취업 압박 · 인간관계에 지친 대학생을 위한 30분. 취업특강 · 면접코칭 경력 중심.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-proposal-univ.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-proposal-univ.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-proposal-univ.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-proposal-univ.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">중·고등</span><span class="pages">A4 2쪽</span></div>
-          <h3><a href="lcs-proposal-youth.pdf" target="_blank" rel="noopener">중·고등학생 — 웃고, 울고, 웃으며 교실로</a></h3>
+          <h3>중·고등학생 — 웃고, 울고, 웃으며 교실로</h3>
           <p>성적 · 친구 관계 · 진로 고민 사이에서 자라는 청소년을 위한 30분 특강.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-proposal-youth.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-proposal-youth.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-proposal-youth.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-proposal-youth.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">연초·연말</span><span class="pages">A4 2쪽</span></div>
-          <h3><a href="lcs-proposal-yearend.pdf" target="_blank" rel="noopener">연초 · 연말 행사 제안서</a></h3>
+          <h3>연초 · 연말 행사 제안서</h3>
           <p>웃음으로 열고, 감동으로 잇고, 박수로 닫는 밤. 신년회 · 송년회 · 창립기념일 MC · 레크레이션 · 토크.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-proposal-yearend.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-proposal-yearend.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-proposal-yearend.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-proposal-yearend.pdf">다운로드</button>
           </div>
         </article>
 
@@ -295,21 +430,21 @@
 
         <article class="card">
           <div class="card-top"><span class="tag">1 ~ 10편</span><span class="pages">A4 10편</span></div>
-          <h3><a href="lcs-blog-draft-01-10.pdf" target="_blank" rel="noopener">가정사역 블로그 초안 1~10편</a></h3>
+          <h3>가정사역 블로그 초안 1~10편</h3>
           <p>부부 대화 · 갈등, 자녀 양육 · 부모 마음. 종교 표현 없이 누구나 검색으로 들어오는 에세이 + 실전 팁.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-blog-draft-01-10.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-blog-draft-01-10.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-blog-draft-01-10.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-blog-draft-01-10.pdf">다운로드</button>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top"><span class="tag">11 ~ 20편</span><span class="pages">A4 10편</span></div>
-          <h3><a href="lcs-blog-draft-11-20.pdf" target="_blank" rel="noopener">가정사역 블로그 초안 11~20편</a></h3>
+          <h3>가정사역 블로그 초안 11~20편</h3>
           <p>11~15편은 일반 유입용, 16~20편은 교회 · 가정사역 톤. 개역개정 원문을 대조해 넣었어요.</p>
           <div class="actions">
-            <a class="btn primary" href="lcs-blog-draft-11-20.pdf" target="_blank" rel="noopener">열기</a>
-            <a class="btn ghost" href="lcs-blog-draft-11-20.pdf" download>다운로드</a>
+            <button class="btn primary" data-act="open" data-doc="lcs-blog-draft-11-20.pdf">열기</button>
+            <button class="btn ghost" data-act="dl" data-doc="lcs-blog-draft-11-20.pdf">다운로드</button>
           </div>
         </article>
 
@@ -320,7 +455,7 @@
       <b>이 자료실에 대하여</b>
       <ul>
         <li>2026년 11월 29일까지 만든 LCS LAB 가정사역 자료 가운데 <b>최종본 14종</b>에, 11월 30일 <b>하트노트 QR 설치 안내</b>를 더해 <b>15종</b>이 되었어요.</li>
-        <li>하트노트 안내는 부부들이 그 자리에서 QR로 바로 설치하도록 <b>A4 가로 한 장</b>으로 만들었습니다.</li>
+        <li>PDF는 <b>AES-256-GCM</b>으로 암호화되어 서버에는 암호문만 올라가요. 비밀번호를 넣은 기기에서만 잠깐 풀려 열립니다.</li>
         <li>『만지는 사랑』은 <b>공동 저자 백승우 · 정윤선</b>, 주 강연은 <b>백승우 대표 디렉터</b> 체제입니다.</li>
         <li>강사 이력은 실제 확인된 경력만 담았어요 — 스킨십 · 웃음/스피치 · 진단검사의학/건강 · 향장학 · 100인의 아빠단.</li>
         <li>제안서의 제출처 · 제출일 · 강사료는 협의 때 채우는 빈칸입니다.</li>
@@ -335,5 +470,308 @@
 
   </main>
 </div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="sheet" role="dialog" aria-modal="true">
+  <div class="box">
+    <h4 id="sheetTitle">자료 열기</h4>
+    <p>새 창이 막혔어요. 아래 버튼으로 열어 주세요.</p>
+    <div class="row">
+      <a class="p" id="sheetOpen" href="#" target="_blank" rel="noopener">PDF 열기</a>
+      <a class="g" id="sheetDl" href="#" download>내려받기</a>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  var META_URL = 'enc/meta.json';
+  var ENC_DIR  = 'enc/';
+  var STORE    = 'lcsDocsKey.v1';
+  var MAGIC    = 'LCSENC1';
+  var HDR      = 20;   // "LCSENC1"(7) + version(1) + iv(12)
+
+  var lockEl = document.getElementById('lock');
+  var appEl  = document.getElementById('app');
+  var form   = document.getElementById('lockForm');
+  var pwEl   = document.getElementById('pw');
+  var errEl  = document.getElementById('lockErr');
+  var btnEl  = document.getElementById('lockBtn');
+  var remEl  = document.getElementById('remember');
+  var toastEl= document.getElementById('toast');
+  var sheet  = document.getElementById('sheet');
+
+  var meta = null;
+  var key  = null;
+  var cache = Object.create(null);
+  var toastTimer = null;
+
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove('on'); }, 2600);
+  }
+
+  function b64ToBytes(s){
+    var bin = atob(s), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+
+  function bytesToB64(u){
+    var s = '', CH = 0x8000;
+    for (var i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, u.subarray(i, i + CH));
+    return btoa(s);
+  }
+
+  function hex(u){
+    var s = '';
+    for (var i = 0; i < u.length; i++) s += ('0' + u[i].toString(16)).slice(-2);
+    return s;
+  }
+
+  function needWebCrypto(){
+    if (!window.crypto || !crypto.subtle) {
+      throw new Error('이 브라우저에서는 암호화 복호화를 지원하지 않아요. 사파리/크롬 최신 버전으로 열어 주세요.');
+    }
+  }
+
+  function getMeta(){
+    if (meta) return Promise.resolve(meta);
+    return fetch(META_URL, {cache:'no-store'}).then(function(r){
+      if (!r.ok) throw new Error('자료실 정보를 불러오지 못했어요 (' + r.status + ')');
+      return r.json();
+    }).then(function(m){ meta = m; return m; });
+  }
+
+  function deriveKey(pw){
+    needWebCrypto();
+    return getMeta().then(function(m){
+      var raw = new TextEncoder().encode(pw);
+      return crypto.subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveKey']).then(function(base){
+        return crypto.subtle.deriveKey(
+          {name:'PBKDF2', salt:b64ToBytes(m.salt), iterations:m.kdf.iter, hash:'SHA-256'},
+          base, {name:'AES-GCM', length:256}, true, ['decrypt']
+        );
+      });
+    });
+  }
+
+  function decryptBuf(k, buf){
+    var b = new Uint8Array(buf);
+    if (b.length <= HDR + 15) throw new Error('파일 형식이 올바르지 않아요');
+    var head = String.fromCharCode.apply(null, b.subarray(0, 7));
+    if (head !== MAGIC) throw new Error('암호문이 아니에요');
+    var iv = b.subarray(8, HDR);
+    return crypto.subtle.decrypt({name:'AES-GCM', iv:iv}, k, b.subarray(HDR))
+      .then(function(p){ return new Uint8Array(p); });
+  }
+
+  function fetchBuf(url){
+    return fetch(url, {cache:'no-store'}).then(function(r){
+      if (!r.ok) throw new Error('파일을 불러오지 못했어요 (' + r.status + ')');
+      return r.arrayBuffer();
+    });
+  }
+
+  function checkPassword(k){
+    return getMeta().then(function(m){
+      return fetchBuf((m.check && m.check.file) || (ENC_DIR + '_check.enc'));
+    }).then(function(buf){ return decryptBuf(k, buf); });
+  }
+
+  function savedKey(){
+    try { return localStorage.getItem(STORE); } catch(e){ return null; }
+  }
+
+  function saveKey(k, on){
+    try {
+      if (on && k) {
+        return crypto.subtle.exportKey('raw', k).then(function(raw){
+          localStorage.setItem(STORE, bytesToB64(new Uint8Array(raw)));
+        }).catch(function(){});
+      }
+      localStorage.removeItem(STORE);
+    } catch(e){}
+    return Promise.resolve();
+  }
+
+  function showApp(){
+    lockEl.hidden = true;
+    appEl.hidden  = false;
+    document.title = 'LCS LAB 자료실';
+  }
+
+  function showLock(){
+    key = null;
+    cache = Object.create(null);
+    try { localStorage.removeItem(STORE); } catch(e){}
+    appEl.hidden  = true;
+    lockEl.hidden = false;
+    pwEl.value = '';
+    pwEl.classList.remove('bad');
+    remEl.checked = false;
+    errEl.textContent = '';
+    window.scrollTo(0, 0);
+  }
+
+  function failLock(msg){
+    errEl.textContent = msg;
+    pwEl.classList.add('bad');
+    pwEl.classList.remove('shake');
+    void pwEl.offsetWidth;
+    pwEl.classList.add('shake');
+    pwEl.focus();
+    pwEl.select();
+  }
+
+  /* ── 잠금 해제 ── */
+  form.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    if (btnEl.disabled) return;
+    var pw = pwEl.value;
+    if (!pw) { failLock('비밀번호를 입력해 주세요.'); return; }
+
+    errEl.textContent = '';
+    pwEl.classList.remove('bad');
+    btnEl.disabled = true;
+    btnEl.textContent = '여는 중…';
+
+    deriveKey(pw)
+      .then(function(k){ return checkPassword(k).then(function(){ return k; }); })
+      .then(function(k){
+        key = k;
+        return saveKey(k, remEl.checked).then(showApp);
+      })
+      .catch(function(e){
+        var msg = (e && e.name === 'OperationError')
+          ? '비밀번호가 맞지 않아요. 다시 확인해 주세요.'
+          : (e && e.message ? e.message : '열지 못했어요. 잠시 후 다시 시도해 주세요.');
+        failLock(msg);
+      })
+      .then(function(){
+        btnEl.disabled = false;
+        btnEl.textContent = '열기';
+      });
+  });
+
+  document.getElementById('lockNow').addEventListener('click', function(){
+    showLock();
+    toast('잠갔어요. 다시 열려면 비밀번호가 필요해요.');
+    setTimeout(function(){ pwEl.focus(); }, 60);
+  });
+
+  /* ── 자료 불러와 복호화 ── */
+  function loadDoc(name){
+    if (cache[name]) return Promise.resolve(cache[name]);
+    if (!key) return Promise.reject(new Error('먼저 잠금을 풀어 주세요'));
+    return fetchBuf(ENC_DIR + encodeURIComponent(name) + '.enc')
+      .then(function(buf){ return decryptBuf(key, buf); })
+      .then(function(plain){ cache[name] = plain; return plain; });
+  }
+
+  function busy(btn, on, label){
+    if (!btn) return;
+    if (on) {
+      btn.dataset.label = btn.textContent;
+      btn.textContent = label || '복호화 중…';
+      btn.disabled = true;
+    } else {
+      btn.textContent = btn.dataset.label || btn.textContent;
+      btn.disabled = false;
+    }
+  }
+
+  function openDoc(name){
+    var win = null;
+    try { win = window.open('', '_blank'); } catch(e){ win = null; }
+    var url = null;
+    return loadDoc(name).then(function(plain){
+      url = URL.createObjectURL(new Blob([plain], {type:'application/pdf'}));
+      if (win && !win.closed) {
+        try { win.location.href = url; } catch(e){ win = null; }
+      }
+      if (!win || win.closed) {
+        document.getElementById('sheetTitle').textContent = name;
+        document.getElementById('sheetOpen').href = url;
+        var dl = document.getElementById('sheetDl');
+        dl.href = url; dl.download = name;
+        sheet.classList.add('on');
+      }
+    }).catch(function(e){
+      if (win && !win.closed) { try { win.close(); } catch(_){} }
+      throw e;
+    });
+  }
+
+  function downloadDoc(name){
+    return loadDoc(name).then(function(plain){
+      var url = URL.createObjectURL(new Blob([plain], {type:'application/pdf'}));
+      var a = document.createElement('a');
+      a.href = url; a.download = name; a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 120000);
+      toast('내려받기 시작 — ' + name);
+    });
+  }
+
+  appEl.addEventListener('click', function(ev){
+    var btn = ev.target.closest('[data-act]');
+    if (!btn) return;
+    var doc  = btn.getAttribute('data-doc');
+    var real = btn.getAttribute('data-doc-real') || doc;
+    var act  = btn.getAttribute('data-act');
+    if (!doc) return;
+    busy(btn, true);
+    var job = (act === 'dl') ? downloadDoc(real) : openDoc(real);
+    job.catch(function(e){
+      toast(e && e.message ? e.message : '자료를 열지 못했어요');
+    }).then(function(){ busy(btn, false); });
+  });
+
+  sheet.addEventListener('click', function(ev){
+    if (ev.target === sheet || ev.target.id === 'sheetOpen' || ev.target.id === 'sheetDl') {
+      setTimeout(function(){ sheet.classList.remove('on'); }, 120);
+    }
+  });
+
+  /* ── 접속 시: 기억해 둔 키가 있으면 조용히 열기 ── */
+  document.addEventListener('DOMContentLoaded', function(){ pwEl.focus({preventScroll:true}); });
+
+  (function boot(){
+    var saved = savedKey();
+    if (!saved) return;
+    var bytes;
+    try { bytes = b64ToBytes(saved); } catch(e){ return; }
+    var k = null;
+    crypto.subtle.importKey('raw', bytes, {name:'AES-GCM'}, true, ['decrypt'])
+      .then(function(kk){ k = kk; return checkPassword(kk); })
+      .then(function(){ key = k; showApp(); })
+      .catch(function(){
+        try { localStorage.removeItem(STORE); } catch(e){}
+      });
+  })();
+
+  /* ── 검증용 훅(잠금이 풀린 상태에서만 동작) ── */
+  window.__lcsDebug = {
+    unlocked: function(){ return !!key; },
+    hashDoc: function(name){
+      return loadDoc(name).then(function(p){
+        return crypto.subtle.digest('SHA-256', p).then(function(h){
+          return {bytes:p.length, sha256:hex(new Uint8Array(h)), head:String.fromCharCode.apply(null, p.subarray(0,5))};
+        });
+      });
+    }
+  };
+})();
+</script>
 </body>
 </html>

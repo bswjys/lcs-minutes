@@ -1,0 +1,4 @@
+# 평문 PDF는 Git에 올리지 않는다 — 배포는 docs/enc/*.enc 암호문만
+docs/*.pdf
+docs/**/*.pdf
+.vault_key

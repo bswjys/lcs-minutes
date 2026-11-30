@@ -1,0 +1,121 @@
+{
+  "v": 1,
+  "kdf": {
+    "name": "PBKDF2-HMAC-SHA256",
+    "iter": 300000
+  },
+  "cipher": "AES-256-GCM",
+  "salt": "GIHvyfAukpUg3yNLdpr4pw==",
+  "check": {
+    "file": "enc/_check.enc",
+    "plain": "LCS-LAB-DOCS-ARCHIVE-v1"
+  },
+  "generated": "2026-12-01",
+  "docs": [
+    {
+      "file": "heartnote-qr-install-guide.pdf",
+      "enc": "enc/heartnote-qr-install-guide.pdf.enc",
+      "bytes": 1144003,
+      "sha256": "5ca60bbfa30f930162a57be0890a6d4ada06ae842a4f4af7b5fd72c183ad1aac",
+      "iv": "ZVtaYCPrJYwpX/eO"
+    },
+    {
+      "file": "lcs-blog-draft-01-10.pdf",
+      "enc": "enc/lcs-blog-draft-01-10.pdf.enc",
+      "bytes": 2242886,
+      "sha256": "625d9f334e0d8aecc3e95174b97a4bb5cdfd58ec85d654aa1c470fc98f38ab6b",
+      "iv": "DLlybDDyiXs4EqX7"
+    },
+    {
+      "file": "lcs-blog-draft-11-20.pdf",
+      "enc": "enc/lcs-blog-draft-11-20.pdf.enc",
+      "bytes": 149747,
+      "sha256": "2ca50c5be06eab7e4ae9e34936acc247fee29e55ae0d7b8a8c0be28bb485f77f",
+      "iv": "Ap92H16ZC7aNUL+z"
+    },
+    {
+      "file": "lcs-proposal-church.pdf",
+      "enc": "enc/lcs-proposal-church.pdf.enc",
+      "bytes": 79849,
+      "sha256": "51f5478999c471e718fc524de2b4cd8162ecbd58ab8703b5855509c1439b0e2c",
+      "iv": "IpHxOXKho9p5rqa7"
+    },
+    {
+      "file": "lcs-proposal-corp.pdf",
+      "enc": "enc/lcs-proposal-corp.pdf.enc",
+      "bytes": 84050,
+      "sha256": "650c9302aa7d3bda84691c51d99033803efe1902f80a009149e789a21642d3b6",
+      "iv": "KooIztMV6mtYXMu4"
+    },
+    {
+      "file": "lcs-proposal-gov.pdf",
+      "enc": "enc/lcs-proposal-gov.pdf.enc",
+      "bytes": 78377,
+      "sha256": "62295490c99cf11b3c7c669627578979698930e15ea5b8879bc3a0796fea4e1d",
+      "iv": "V8xMUIRn/JzHm+ZP"
+    },
+    {
+      "file": "lcs-proposal-univ.pdf",
+      "enc": "enc/lcs-proposal-univ.pdf.enc",
+      "bytes": 85336,
+      "sha256": "cd7005a8459cde10d562b9d027b4d2490964ddd40fe4b0896692a60177b27849",
+      "iv": "Ed7bMfbj0naPgJUo"
+    },
+    {
+      "file": "lcs-proposal-yearend.pdf",
+      "enc": "enc/lcs-proposal-yearend.pdf.enc",
+      "bytes": 83603,
+      "sha256": "ce4efd733a267c050e0a6a799de8d850d495b4f6eb41c136b09dda53e0870dcc",
+      "iv": "uFlzd/tHqXjjtElI"
+    },
+    {
+      "file": "lcs-proposal-youth.pdf",
+      "enc": "enc/lcs-proposal-youth.pdf.enc",
+      "bytes": 80107,
+      "sha256": "97891c568b71e5929e308a385163466fa91d1f0652adc45911a637e5b1abdcca",
+      "iv": "lDDWwqo3O4C8UnWU"
+    },
+    {
+      "file": "lcs-script-church-30m.pdf",
+      "enc": "enc/lcs-script-church-30m.pdf.enc",
+      "bytes": 140612,
+      "sha256": "b48d2c931c4c50c5dacef292a82d4246312104e63a628815317f9326e581db1d",
+      "iv": "8dYNqnjefcTPwcgM"
+    },
+    {
+      "file": "onnuri-marriage-school-analysis.pdf",
+      "enc": "enc/onnuri-marriage-school-analysis.pdf.enc",
+      "bytes": 144603,
+      "sha256": "ddce7f8181bf29c3d581dd6fd684a1ea7dc0b33d1b2d2a152df65c8f00945dd8",
+      "iv": "c2LJrVgRgRHs//u+"
+    },
+    {
+      "file": "touching-love-book-draft-40p.pdf",
+      "enc": "enc/touching-love-book-draft-40p.pdf.enc",
+      "bytes": 369376,
+      "sha256": "4930a417ed376addec380384927fff22e73705d25c66e35b17a1d22cd39a346c",
+      "iv": "D1L4yaHMrm4erU7C"
+    },
+    {
+      "file": "touching-love-cuddle-brief.pdf",
+      "enc": "enc/touching-love-cuddle-brief.pdf.enc",
+      "bytes": 180736,
+      "sha256": "6c768f9c292662652a45eb0a8b1d830ff365178a1083e888cf936593b687d2bf",
+      "iv": "GCAGxavDmcRm+a76"
+    },
+    {
+      "file": "touching-love-goods-plan-v1.4.pdf",
+      "enc": "enc/touching-love-goods-plan-v1.4.pdf.enc",
+      "bytes": 359639,
+      "sha256": "b743302038b58ab5b58ebdb2edf0e5ed034c11f95044d01b63e18b2a4f51b6d2",
+      "iv": "kx8Vo5YqiZbeLouI"
+    },
+    {
+      "file": "touching-love-lecture-baek.pdf",
+      "enc": "enc/touching-love-lecture-baek.pdf.enc",
+      "bytes": 230831,
+      "sha256": "784c081e6a8b759a44aeaed683c377073e634586b6c1ff7ddb731d95c7078607",
+      "iv": "dEX+tqNPFr9J44kR"
+    }
+  ]
+}
