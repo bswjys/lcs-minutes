@@ -55,6 +55,13 @@
       "iv": "V8xMUIRn/JzHm+ZP"
     },
     {
+      "file": "lcs-proposal-mom-family.pdf",
+      "enc": "enc/lcs-proposal-mom-family.pdf.enc",
+      "bytes": 184767,
+      "sha256": "f286377d8f58ed15062a6c0c3ecd36f08b05815d7d96f0016172e3569f6a9056",
+      "iv": "4LLgPYjajrd2hWpy"
+    },
+    {
       "file": "lcs-proposal-univ.pdf",
       "enc": "enc/lcs-proposal-univ.pdf.enc",
       "bytes": 85336,
